@@ -291,3 +291,12 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
   .okc, .slot.disc small { color: #8FD9AA; }
 }
 #s-time h3, #s-deals h3 { margin-top: 20px; }
+
+/* sürüm 13: müşteri isteği, takvim bağlantısı */
+.wish { background: #FFF8EA; border-left: 3px solid #D9A441; padding: 6px 10px; border-radius: 8px; margin: 6px 0; }
+.cal-row { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line, #dde3ea); }
+.cal-row:first-child { border-top: 0; }
+.cal-row .acts { margin: 0; }
+.linkbox.sm-link { font-size: 11.5px; word-break: break-all; margin: 2px 0 0; }
+#c-note { min-height: 64px; }
+@media (prefers-color-scheme: dark) { .wish { background: #2A2310; border-left-color: #B88A2C; } }

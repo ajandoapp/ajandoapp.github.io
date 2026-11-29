@@ -661,8 +661,10 @@
         <input id="c-name" name="name" required minlength="2" maxlength="60" autocomplete="name" value="${esc(me.name)}">
         <label for="c-phone">Cep telefonun</label>
         <input id="c-phone" name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="05xx xxx xx xx" value="${esc(me.phone ? fmtPhone(me.phone) : '')}">
+        <label for="c-note">Nasıl bir kesim istiyorsun? (isteğe bağlı)</label>
+        <textarea id="c-note" name="note" maxlength="200" rows="2" placeholder="Örn. Yanlar 2 numara, üstü makasla biraz alınsın">${esc((store.get('rv_notes', {}) || {})[b.slug] || '')}</textarea>
         <label class="chk"><input type="checkbox" name="remember" checked>Bilgilerimi bu telefonda hatırla</label>
-        <p class="hint">Adın ve telefonun sadece bu randevu için dükkanla paylaşılır. <a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p>
+        <p class="hint">Adın, telefonun ve isteğin sadece bu randevu için dükkanla paylaşılır. <a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p>
         <button class="btn">Randevuyu onayla</button>
         <button type="button" class="btn sec" data-act="release" data-v="">Vazgeç, başka saat seç</button>
       </form></section>`;
@@ -675,12 +677,41 @@
       <label for="w-phone">Cep telefonun</label><input id="w-phone" name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="05xx xxx xx xx" value="${esc(me.phone ? fmtPhone(me.phone) : '')}">
       <button class="btn sec">Bekleme listesine katıl</button></form>`;
   }
-  const gcal = (title, startIso, mins, loc) => {
+  const gcal = (title, startIso, mins, loc, details) => {
     const f = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const st = new Date(startIso);
     const en = new Date(st.getTime() + mins * 60000);
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${q(title)}&dates=${f(st)}/${f(en)}&location=${q(loc)}`;
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${q(title)}&dates=${f(st)}/${f(en)}&location=${q(loc)}${details ? `&details=${q(details)}` : ''}`;
   };
+  // Takvim aboneliği linkleri (gizli anahtarla, giriş gerektirmez)
+  const calUrls = (tok) => {
+    const https = `${api.base}/rest/v1/rpc/calendar_feed?t=${tok}&apikey=${encodeURIComponent(api.key)}`;
+    const webcal = https.replace(/^https?:/, 'webcal:');
+    return { https, webcal, google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}` };
+  };
+  function calHtml() {
+    const m = S.my;
+    const rows = m.role === 'staff'
+      ? m.staff.filter((st) => st.id === m.me).map((st) => ['', st.id, st.name])
+      : [['all', '', 'Bütün dükkan (tüm ustalar)'], ...m.staff.filter((st) => st.active).map((st) => [st.id, st.id, st.name])];
+    const C = m.cal || {};
+    return `<section class="card" id="s-cal"><h2 style="margin-top:0">Telefon takvimine bağla</h2>
+      <p>Online alınan ve senin eklediğin randevular telefonunun takvimine kendiliğinden düşer. Takvimde randevuya dokununca şunlar yazar: müşterinin telefonu, isteği (nasıl kesim istediği), senin notun, kaçıncı gelişi, son geldiği gün, o gün ne yaptırıp kaç lira ödediği, gelmediği randevular.</p>
+      <ul class="plain">${rows.map(([key, id, name]) => {
+        const tok = C[key || id];
+        if (!tok) return `<li class="cal-row"><b>${esc(name)}</b><div class="acts"><button class="sm pri" data-act="cal-link" data-v="${id}">Takvim linkini al</button></div></li>`;
+        const u = calUrls(tok);
+        return `<li class="cal-row"><b>${esc(name)}</b>
+          <div class="acts"><a class="sm pri" href="${esc(u.google)}" target="_blank" rel="noopener">Google Takvim'e ekle</a>
+          <a class="sm" href="${esc(u.webcal)}">iPhone takvimine ekle</a>
+          <button class="sm" data-act="cal-copy" data-v="${esc(u.https)}">Linki kopyala</button>
+          <button class="sm" data-act="cal-reset" data-v="${id}" data-two="1">Linki yenile</button></div>
+          <p class="linkbox sm-link">${esc(u.https)}</p></li>`;
+      }).join('')}</ul>
+      <p class="hint"><b>Android (Samsung, Xiaomi...):</b> "Google Takvim'e ekle"ye dokun, açılan sayfada <b>Ekle</b> de. Telefonun takvimi Google hesabındaki takvimi gösterir. Telefonda açılmazsa linki kopyalayıp bilgisayarda calendar.google.com → Diğer takvimler → <b>URL ile</b> kısmına yapıştır.</p>
+      <p class="hint"><b>Ne kadar çabuk görünür?</b> iPhone takvimi yaklaşık 15 dakikada bir, Google Takvim ise kendi kuralıyla birkaç saatte bir yeniler. Hemen görmek istediğin randevuda kartındaki "Takvime ekle"ye dokun.</p>
+      <p class="hint"><b>Gizli link:</b> müşteri adları ve telefonları içerir, sadece kendi takvimine ekle. Yanlış kişiye gittiyse "Linki yenile"; eski link hemen çalışmaz olur.</p></section>`;
+  }
   function doneHtml(s, d) {
     return `<h1>Randevun alındı</h1>
     <section class="card"><p class="total">${esc(relDay(dateOf(d.at)))}, ${esc(hm(d.at))}</p>
@@ -896,7 +927,8 @@
     const m = S.my;
     const from = at(addDays(today(), -365), '00:00').toISOString();
     const [rows, notes, packages] = await Promise.all([
-      api.get('appointments', `shop_id=eq.${m.shop.id}&starts_at=gte.${q(from)}&kind=eq.appointment&select=customer_name,customer_phone,status,price,starts_at&order=starts_at.desc&limit=5000`),
+      getOr('appointments', `shop_id=eq.${m.shop.id}&starts_at=gte.${q(from)}&kind=eq.appointment&select=customer_name,customer_phone,status,price,starts_at,service_name,customer_note&order=starts_at.desc&limit=5000`,
+        `shop_id=eq.${m.shop.id}&starts_at=gte.${q(from)}&kind=eq.appointment&select=customer_name,customer_phone,status,price,starts_at,service_name&order=starts_at.desc&limit=5000`),
       api.get('customer_notes', `shop_id=eq.${m.shop.id}&select=ckey,note`),
       api.get('customer_packages', `shop_id=eq.${m.shop.id}&select=*&order=created_at`).catch(() => []),
     ]);
@@ -1021,7 +1053,8 @@
       ${sv.length ? `<label for="q-svc">Hizmet</label><select id="q-svc" name="svc">${sv.map((v) => `<option value="${v.id}">${esc(v.name)} (${v.duration} dk, ${TL(v.price)})</option>`).join('')}</select>
       <label for="q-name">Müşteri adı (isteğe bağlı)</label><input id="q-name" name="name" maxlength="60" autocomplete="off">
       <label for="q-phone">Telefon (isteğe bağlı)</label><input id="q-phone" name="phone" type="tel" inputmode="tel" placeholder="05xx xxx xx xx" autocomplete="off">
-      ${CONTACTS ? '<button type="button" class="sm" data-act="contact-pick" data-v="q" style="margin-top:8px">Rehberden seç</button>' : ''}` : `<p class="mut">${esc(st.name)} için hizmet yok. Randevu eklemek için Ayarlar'dan hizmet ekle.</p>`}
+      ${CONTACTS ? '<button type="button" class="sm" data-act="contact-pick" data-v="q" style="margin-top:8px">Rehberden seç</button>' : ''}
+      <label for="q-note">İsteği (isteğe bağlı)</label><input id="q-note" name="note" maxlength="200" autocomplete="off" placeholder="Örn. Sakal kısa, ense düz">` : `<p class="mut">${esc(st.name)} için hizmet yok. Randevu eklemek için Ayarlar'dan hizmet ekle.</p>`}
       <div class="two"><div><label for="q-rep">Tekrar</label><select id="q-rep" name="rep"><option value="0">Tek seferlik</option><option value="1">Her hafta</option><option value="2">2 haftada bir</option><option value="3">3 haftada bir</option><option value="4">4 haftada bir</option></select></div>
       <div><label for="q-cnt">Kaç kez</label><select id="q-cnt" name="cnt">${[4, 6, 8, 12].map((n) => `<option>${n}</option>`).join('')}</select></div></div>
       <div class="acts">${sv.length ? '<button class="sm pri" name="mode" value="appt">Randevu ekle</button>' : ''}
@@ -1068,6 +1101,7 @@
     ${!staffMode && m.day === today() && m.walkins.length ? queueHtml() : ''}
     ${!staffMode && (m.waitlist || []).length ? waitlistHtml() : ''}
     ${commissionHtml()}
+    ${staffMode ? calHtml() : ''}
     ${staffMode ? `<section class="card"><p class="mut">${esc((api.session && api.session.user && api.session.user.email) || '')}</p><button class="btn sec" data-act="logout" data-v="">Çıkış yap</button></section>` : ''}`;
   }
   function apptHtml(a) {
@@ -1092,6 +1126,7 @@
     return `<li class="appt" id="appt-${a.id}" tabindex="-1"><div class="row"><span class="time">${esc(hm(a.starts_at))}–${esc(hm(a.ends_at))}</span><span class="badge st-${a.status}">${STATUS[a.status]}</span></div>
       <p><b>${esc(a.customer_name)}</b> <span class="mut">(${src}${a.series_id ? ', tekrarlayan' : ''})</span></p>
       <p class="mut">${esc(a.service_name)}, ${esc(staffName(a.staff_id))}, ${TL(a.price)}${a.surge ? ' (yoğun gün farkı dahil)' : ''}${a.customer_phone ? `, ${esc(fmtPhone(a.customer_phone))}` : ''}</p>
+      ${a.customer_note ? `<p class="wish"><b>İsteği:</b> ${esc(a.customer_note)}</p>` : ''}
       ${loyal}${pkHtml}
       <div class="acts">
         ${a.status === 'confirmed' ? `<button class="sm pri" data-act="st" data-v="${a.id}" data-k="completed">Geldi</button>
@@ -1100,7 +1135,7 @@
         ${a.customer_phone ? `<a class="sm" href="tel:0${esc(a.customer_phone)}">Ara</a>` : ''}
         ${a.customer_phone && a.status === 'confirmed' ? `<a class="sm" href="${esc(waLink(a.customer_phone, msg))}" target="_blank" rel="noopener">WhatsApp ile hatırlat</a>` : ''}
         ${a.series_id && a.status === 'confirmed' ? `<button class="sm" data-act="series-cancel" data-v="${a.id}" data-two="1">Sonraki tekrarları iptal et</button>` : ''}
-        ${a.status === 'confirmed' ? `<a class="sm" href="${esc(gcal(`${a.customer_name}: ${a.service_name} (${staffName(a.staff_id)})`, a.starts_at, mins, m.shop.name))}" target="_blank" rel="noopener">Takvime ekle</a>` : ''}
+        ${a.status === 'confirmed' ? `<a class="sm" data-act="cal-add" data-v="${a.id}" href="${esc(gcal(`${a.customer_name}: ${a.service_name} (${staffName(a.staff_id)})`, a.starts_at, mins, m.shop.name))}" target="_blank" rel="noopener">Takvime ekle</a>` : ''}
       </div></li>`;
   }
   function queueHtml() {
@@ -1152,7 +1187,8 @@
       const k = ckey(a.customer_name, a.customer_phone);
       let c = map.get(k);
       if (!c) { c = { k, name: a.customer_name, phone: a.customer_phone, visits: 0, spent: 0, last: null, noshow: 0, cancel: 0, upcoming: 0 }; map.set(k, c); }
-      if (a.status === 'completed') { c.visits += 1; c.spent += a.price; if (!c.last || a.starts_at > c.last) c.last = a.starts_at; }
+      if (a.customer_note && !c.wish) c.wish = a.customer_note;
+      if (a.status === 'completed') { c.visits += 1; c.spent += a.price; if (!c.last || a.starts_at > c.last) { c.last = a.starts_at; c.lastSvc = a.service_name; c.lastPrice = a.price; } }
       else if (a.status === 'no_show') c.noshow += 1;
       else if (a.status === 'cancelled') c.cancel += 1;
       else if (a.status === 'confirmed' && new Date(a.starts_at) > new Date()) c.upcoming += 1;
@@ -1174,7 +1210,8 @@
     };
     const card = (c, i) => `<li class="card"><div class="row"><h3>${esc(c.name)}</h3>${c.noshow >= 2 ? `<span class="badge st-no_show">${c.noshow} kez gelmedi</span>` : ''}</div>
       ${lt > 0 && c.phone ? `<p class="mut">Sadakat: ${stamps(c.visits % lt, lt)} ${c.visits % lt}/${lt}${(c.visits + 1) % lt === 0 ? ' <b>, sıradaki ziyareti ödüllü</b>' : ''}</p>` : ''}
-      <p class="mut">${c.visits} ziyaret, ${TL(c.spent)} harcama${c.last ? `, son ziyaret ${esc(dLabel(dateOf(c.last), { day: 'numeric', month: 'long' }))}` : ''}${c.upcoming ? `, ${c.upcoming} yaklaşan randevu` : ''}${c.noshow ? `, ${c.noshow} kez gelmedi` : ''}${c.cancel ? `, ${c.cancel} iptal` : ''}.</p>
+      ${c.wish ? `<p class="wish"><b>Son isteği:</b> ${esc(c.wish)}</p>` : ''}
+      <p class="mut">${c.visits} ziyaret, ${TL(c.spent)} harcama${c.last ? `, son ziyaret ${esc(dLabel(dateOf(c.last), { day: 'numeric', month: 'long' }))}${c.lastSvc ? ` (${esc(c.lastSvc)}, ${TL(c.lastPrice)})` : ''}` : ''}${c.upcoming ? `, ${c.upcoming} yaklaşan randevu` : ''}${c.noshow ? `, ${c.noshow} kez gelmedi` : ''}${c.cancel ? `, ${c.cancel} iptal` : ''}.</p>
       ${c.phone ? `<div class="acts"><a class="sm" href="tel:0${esc(c.phone)}">Ara: ${esc(fmtPhone(c.phone))}</a><a class="sm" href="${esc(waLink(c.phone, `Merhaba ${c.name.split(' ')[0]}, `))}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
       <form data-form="note" novalidate><input type="hidden" name="k" value="${esc(c.k)}">
         <label for="n-${i}">Not</label><input id="n-${i}" name="note" maxlength="300" value="${esc(m.notes[c.k] || '')}" placeholder="Örn. 2 numara, sakal kısa">
@@ -1430,6 +1467,7 @@
       <div class="acts"><button class="sm pri" data-act="copy-link" data-v="">Linki kopyala</button>
       <a class="sm" href="${esc(waLink('', `${s.name} için online randevu: ${link}`))}" target="_blank" rel="noopener">WhatsApp'ta paylaş</a></div>
       <p class="hint">İpucu: Müşterine dükkanını uygulamada "Favori" yapmasını söyle; favori dükkanlar listesinin en başında görünür.</p></section>
+    ${calHtml()}
 
     <section class="card" id="s-contact"><h2 style="margin-top:0">Doğrulama bilgilerin</h2>
       <p class="mut">Sadece onay için kullanılır, müşterilere gösterilmez.</p>
@@ -1790,6 +1828,44 @@
     unqueue: (btn) => busy(btn, async () => { await api.del('walkins', `id=eq.${btn.dataset.v}`); await refreshMy('day'); }),
     'wl-notify': (el) => { api.patch('waitlist', `id=eq.${el.dataset.v}`, { status: 'notified' }).then(() => refreshMy('day')).catch(() => {}); },
     'wl-del': (btn) => busy(btn, async () => { await api.del('waitlist', `id=eq.${btn.dataset.v}`); await refreshMy('day'); }),
+    'cal-link': (btn) => busy(btn, async () => {
+      const m = S.my;
+      const id = btn.dataset.v || null;
+      const tok = await api.rpc('calendar_link', { p_shop: m.shop.id, p_staff: id });
+      m.cal = { ...(m.cal || {}), [id || (m.role === 'staff' ? m.me : 'all')]: tok };
+      redraw();
+      const box = $('#s-cal'); if (box) box.scrollIntoView({ block: 'start' });
+      toast('Takvim linkin hazır. Telefonuna göre bir düğmeye dokun.');
+    }),
+    'cal-reset': (btn) => {
+      if (!twoStep(btn)) return;
+      busy(btn, async () => {
+        const m = S.my;
+        const id = btn.dataset.v || null;
+        const tok = await api.rpc('calendar_reset', { p_shop: m.shop.id, p_staff: id });
+        m.cal = { ...(m.cal || {}), [id || (m.role === 'staff' ? m.me : 'all')]: tok };
+        redraw();
+        toast('Yeni link hazır. Eski link artık çalışmıyor; takvimine yeni linki ekle.');
+      });
+    },
+    // Tek randevuyu ayrıntılarıyla hemen takvime ekle (müşterinin geçmişi, isteği, ödediği)
+    'cal-add': async (el, ev) => {
+      ev.preventDefault();
+      const fallback = el.href;
+      let w = null;
+      try { w = window.open('about:blank', '_blank'); if (w) w.opener = null; } catch { w = null; }
+      let url = fallback;
+      try {
+        const c = await api.rpc('appointment_card', { p_id: el.dataset.v });
+        const mins = Math.round((new Date(c.ends_at) - new Date(c.starts_at)) / 60000);
+        url = gcal(c.title, c.starts_at, mins, c.location, c.details);
+      } catch { /* eski kurulumda basit hali */ }
+      if (w) w.location.href = url; else window.location.href = url;
+    },
+    'cal-copy': async (btn) => {
+      try { await navigator.clipboard.writeText(btn.dataset.v); toast('Takvim linki kopyalandı.'); }
+      catch { const el = btn.closest('li').querySelector('.linkbox'); const rg = document.createRange(); rg.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); toast('Link seçildi, kopyala diyebilirsin.'); }
+    },
     'copy-link': async () => {
       const link = shopLink(S.my.shop.slug);
       try { await navigator.clipboard.writeText(link); toast('Link kopyalandı.'); }
@@ -1870,7 +1946,13 @@
       if (!phone) throw new AppError('PHONE_INVALID');
       if (!b.hold) throw new AppError('HOLD_EXPIRED');
       const { shop, staff, services } = S.shops[b.slug];
-      const res = await api.rpc('confirm_booking', { p_hold: b.hold.id, p_name: d.name.trim(), p_phone: phone });
+      const note = String(d.note || '').trim().slice(0, 200);
+      const args = { p_hold: b.hold.id, p_name: d.name.trim(), p_phone: phone };
+      const res = await api.rpc('confirm_booking_note', { ...args, p_note: note })
+        .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('confirm_booking', args); throw e; });
+      const notes = store.get('rv_notes', {}) || {};
+      if (note) notes[b.slug] = note; else delete notes[b.slug];
+      store.set('rv_notes', notes);
       if (d.remember) store.set('rv_me', { name: d.name.trim(), phone }); else store.del('rv_me');
       store.set('rv_tokens', [{ token: res.token, slug: shop.slug, at: res.starts_at }, ...tokens()].slice(0, 50));
       const st = staff.find((x) => x.id === b.staff);
@@ -2018,6 +2100,8 @@
         const row = block
           ? { shop_id: m.shop.id, staff_id: d.staff, service_name: 'Kapalı', customer_name: 'Kapalı', kind: 'block', price: 0, base_price: 0 }
           : { shop_id: m.shop.id, staff_id: d.staff, service_id: sv.id, service_name: sv.name, customer_name: name, customer_phone: phone || '', base_price: sv.price, price: sv.price };
+        const wish = block ? '' : String(d.note || '').trim().slice(0, 200);
+        if (wish) row.customer_note = wish;
         Object.assign(row, { starts_at: startsAt.toISOString(), ends_at: new Date(startsAt.getTime() + mins * 60000).toISOString(), status: 'confirmed', source: 'barber' });
         if (series) row.series_id = series;
         if (i > 0 && !Array.isArray((m.shop.hours || {})[String(dowOf(day))])) { missed.push(`${dLabel(day, { day: 'numeric', month: 'long' })} (kapalı)`); continue; }
