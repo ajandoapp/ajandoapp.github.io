@@ -9,7 +9,8 @@ count(*) = cardinality(p_services) and cardinality(p_services) between 1 and 5
 and cardinality(p_services) = (select count(distinct x) from unnest(p_services) x)
 from services sv where sv.id = any (p_services) and sv.staff_id = p_staff and sv.active
 $$;
-create or replace function public.get_slots_multi(p_shop uuid, p_staff uuid, p_services uuid[], p_day date)
+drop function if exists public.get_slots_multi(uuid, uuid, uuid[], date);
+create function public.get_slots_multi(p_shop uuid, p_staff uuid, p_services uuid[], p_day date)
 returns table (slot_at timestamptz, slot_label text, slot_price int, slot_surge boolean)
 language plpgsql stable security definer set search_path = public as $$
 declare

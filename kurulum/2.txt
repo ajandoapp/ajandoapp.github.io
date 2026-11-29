@@ -40,7 +40,8 @@ where a.shop_id = p_shop.id and a.status in ('confirmed','completed')
 and (a.starts_at at time zone 'Europe/Istanbul')::date = p_day
 ) > p_shop.surge_threshold as s) z
 $$;
-create or replace function public.get_slots(p_shop uuid, p_staff uuid, p_service uuid, p_day date)
+drop function if exists public.get_slots(uuid, uuid, uuid, date);
+create function public.get_slots(p_shop uuid, p_staff uuid, p_service uuid, p_day date)
 returns table (slot_at timestamptz, slot_label text, slot_price int, slot_surge boolean)
 language plpgsql stable security definer set search_path = public as $$
 declare

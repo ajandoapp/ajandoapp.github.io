@@ -49,6 +49,23 @@
   const avatar = (st, cls = '') => (st && st.photo
     ? `<img class="av ${cls}" src="${esc(api.photoUrl(st.photo))}" alt="" loading="lazy">`
     : `<span class="av ph ${cls}" aria-hidden="true">${esc(((st && st.name) || '?').trim()[0] || '?')}</span>`);
+  const DOW_SHORT = { 1: 'Pzt', 2: 'Sal', 3: 'Çar', 4: 'Per', 5: 'Cum', 6: 'Cmt', 0: 'Paz' };
+  const dayList = (days) => {
+    const order = [1, 2, 3, 4, 5, 6, 0].filter((d) => (days || []).includes(d));
+    if (order.length === 7) return 'Her gün';
+    if (order.join() === '1,2,3,4,5') return 'Hafta içi';
+    if (order.join() === '6,0') return 'Hafta sonu';
+    return order.map((d) => DOW_SHORT[d]).join(', ');
+  };
+  const dealText = (r) => `${dayList(r.days)} ${r.from}–${r.to}: %${r.pct} indirim`;
+  const nowOpen = (hours) => {
+    const h = hours && hours[String(new Date().getDay())];
+    if (!Array.isArray(h)) return false;
+    const t = nowHM();
+    return t >= h[0] && t < h[1];
+  };
+  // Supabase'de yeni sütun yoksa (kurulum parçası çalıştırılmadıysa) eski sorguyla devam et
+  const getOr = (table, query, fallback) => api.get(table, query).catch((e) => { if (e.code === 'SETUP_MISSING') return api.get(table, fallback); throw e; });
   const CONTACTS = 'contacts' in navigator && typeof navigator.contacts.select === 'function';
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
   const stamps = (n, t) => `<span class="stamps" role="img" aria-label="${t} damgadan ${n} tanesi dolu">${'●'.repeat(n)}${'○'.repeat(Math.max(0, t - n))}</span>`;
@@ -252,6 +269,8 @@
     route: null,
     disc: null, discAt: 0,
     sort: store.get('rv_sort', 'near'),
+    filt: store.get('rv_filt', {}),
+    view: store.get('rv_view', 'list'),
     loc: store.get('rv_loc', { name: 'Kızılay', c: PLACES['Kızılay'] }),
     search: '',
     shops: {},          // slug -> {shop, staff, services, reviews, at}
@@ -355,7 +374,41 @@
   // Veri değişmeden yeniden çiz
   function redraw() { try { paint(VIEWS_SYNC[S.route.name](S.route)); after(S.route); } catch (e) { paint(errorBox(e)); } }
 
+  // Harita (Leaflet + OpenStreetMap), sadece "Harita" seçilince yüklenir
+  function loadAsset(tag, attrs) {
+    return new Promise((res, rej) => {
+      if (document.querySelector(`${tag}[${tag === 'script' ? 'src' : 'href'}="${attrs.src || attrs.href}"]`)) { res(); return; }
+      const el = document.createElement(tag);
+      Object.assign(el, attrs);
+      el.onload = res; el.onerror = rej;
+      document.head.appendChild(el);
+    });
+  }
+  async function drawMap() {
+    const box = $('#map');
+    if (!box) return;
+    try {
+      await loadAsset('link', { rel: 'stylesheet', href: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css' });
+      await loadAsset('script', { src: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js' });
+    } catch {
+      box.innerHTML = '<p class="mut" style="padding:16px">Harita yüklenemedi. İnternet bağlantını kontrol et ya da listeyi kullan.</p>';
+      return;
+    }
+    if (!window.L || !$('#map')) return;
+    box.innerHTML = '';
+    const pts = (S.discList || []).filter((x) => x.lat != null && x.lng != null);
+    const me = S.loc && S.loc.c;
+    const map = window.L.map(box, { scrollWheelZoom: false }).setView(me || [39.92, 32.85], 12);
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap katkıcıları' }).addTo(map);
+    pts.forEach((x) => {
+      window.L.marker([x.lat, x.lng], { title: x.name, alt: x.name }).addTo(map)
+        .bindPopup(`<b>${esc(x.name)}</b><br>${x.next_free ? `İlk boş: ${esc(nextFreeLabel(x.next_free))}<br>` : ''}<a href="#/b/${esc(x.slug)}">Dükkanı aç</a>`);
+    });
+    if (me) window.L.circleMarker(me, { radius: 7, color: '#1F4E8C' }).addTo(map).bindTooltip('Konumun');
+    if (pts.length > 1) map.fitBounds(pts.map((x) => [x.lat, x.lng]), { padding: [24, 24] });
+  }
   function after(r) {
+    if (r.name === 'discover' && S.view === 'map') drawMap();
     document.title = r.name === 'discover' ? APP : `${(($('h1', main) || {}).textContent || '').trim()} | ${APP}`;
     if (r.name === 'barber' && r.tab === 'ayarlar') drawQr();
     tickHold();
@@ -370,7 +423,10 @@
   // Müşteri: Keşfet
   // ===================================================================
   async function loadDiscover(force) {
-    if (!S.disc || force || Date.now() - S.discAt > 60000) { S.disc = await api.rpc('discover'); S.discAt = Date.now(); }
+    if (!S.disc || force || Date.now() - S.discAt > 60000) {
+      S.disc = await api.rpc('discover_v2').catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('discover'); throw e; });
+      S.discAt = Date.now();
+    }
   }
   function nextFreeLabel(iso) { const d = dateOf(iso); return `${relDay(d)} ${hm(iso)}`; }
 
@@ -380,6 +436,16 @@
     const term = S.search.trim().toLocaleLowerCase('tr');
     let list = (S.disc || []).map((x) => ({ ...x, km: me && x.lat != null && x.lng != null ? km(me, [x.lat, x.lng]) : null, fav: f.includes(x.id) }));
     if (term) list = list.filter((x) => `${x.name} ${x.district} ${x.address}`.toLocaleLowerCase('tr').includes(term));
+    const F = S.filt || {};
+    const rich = (S.disc || []).some((x) => 'hours' in x);
+    const priceOf = (x) => (x.hair_price != null ? x.hair_price : x.min_price);
+    if (F.open) list = list.filter((x) => nowOpen(x.hours));
+    if (F.today) list = list.filter((x) => x.next_free && dateOf(x.next_free) === today());
+    if (F.deal) list = list.filter((x) => x.off_peak);
+    if (F.price === 'lt500') list = list.filter((x) => priceOf(x) != null && priceOf(x) < 500);
+    if (F.price === 'mid') list = list.filter((x) => priceOf(x) != null && priceOf(x) >= 500 && priceOf(x) <= 800);
+    if (F.price === 'gt800') list = list.filter((x) => priceOf(x) != null && priceOf(x) > 800);
+    S.discList = list;
     const byKm = (a, b) => (a.km == null) - (b.km == null) || (a.km || 0) - (b.km || 0);
     const bySoon = (a, b) => (a.next_free == null) - (b.next_free == null) || String(a.next_free).localeCompare(String(b.next_free)) || byKm(a, b);
     list.sort((a, b) => (b.fav - a.fav) || (S.sort === 'soon' ? bySoon(a, b) : byKm(a, b)));
@@ -395,6 +461,16 @@
       <button class="chip" aria-pressed="${S.sort === 'near'}" data-act="sort" data-v="near">En yakın</button>
       <button class="chip" aria-pressed="${S.sort === 'soon'}" data-act="sort" data-v="soon">En erken boş saat</button>
     </div>
+    <div class="chips" role="group" aria-label="Filtreler" style="margin:6px 0 4px">
+      ${rich ? `<button class="chip" aria-pressed="${!!F.open}" data-act="filt" data-v="open">Şu an açık</button>` : ''}
+      <button class="chip" aria-pressed="${!!F.today}" data-act="filt" data-v="today">Bugün boş saati var</button>
+      ${rich ? `<button class="chip" aria-pressed="${!!F.deal}" data-act="filt" data-v="deal">İndirimli saat</button>` : ''}
+    </div>
+    <div class="row" style="align-items:flex-end;gap:8px">
+      ${rich ? `<div style="flex:1 1 160px"><label for="price-f">Saç fiyatı</label><select id="price-f"><option value="">Hepsi</option><option value="lt500" ${F.price === 'lt500' ? 'selected' : ''}>500 ₺ altı</option><option value="mid" ${F.price === 'mid' ? 'selected' : ''}>500–800 ₺</option><option value="gt800" ${F.price === 'gt800' ? 'selected' : ''}>800 ₺ üstü</option></select></div>` : ''}
+      <div class="chips" role="group" aria-label="Görünüm" style="margin:0"><button class="chip" aria-pressed="${S.view !== 'map'}" data-act="view" data-v="list">Liste</button><button class="chip" aria-pressed="${S.view === 'map'}" data-act="view" data-v="map">Harita</button></div>
+    </div>
+    ${S.view === 'map' ? '<div id="map" class="map" role="region" aria-label="Dükkanlar haritada"><p class="mut" style="padding:16px">Harita yükleniyor…</p></div>' : ''}
     <label for="search" class="sr-only">Dükkan ara</label>
     <input id="search" type="search" placeholder="Dükkan ya da semt ara" value="${esc(S.search)}" autocomplete="off" style="margin-top:10px">
     ${f.length ? '<p class="hint">Favorilerin listenin başında görünür.</p>' : ''}
@@ -406,6 +482,7 @@
     const free = !x.accepting ? '<span class="hot">Şu an online randevu almıyor</span>' : x.next_free ? `İlk boş saat: <b>${esc(nextFreeLabel(x.next_free))}</b>` : 'Önümüzdeki 7 gün dolu';
     return `<li class="card shop-li"><a class="shop-card" href="#/b/${esc(x.slug)}">${thumb}<div>
       <div class="row"><h2>${esc(x.name)}</h2>${x.fav ? '<span class="badge fav">Favorin</span>' : ''}</div>
+      ${x.off_peak || (x.hours && nowOpen(x.hours)) ? `<p class="tags">${x.hours && nowOpen(x.hours) ? '<span class="badge open">Şu an açık</span>' : ''}${x.off_peak ? '<span class="badge deal">İndirimli saat</span>' : ''}</p>` : ''}
       <p class="mut">${esc(x.district || x.address || '')}${x.km != null ? `, ${fmtKm(x.km)}` : ''}</p>
       <p class="mut">${rating}</p><p>${free}</p></div><span class="go" aria-hidden="true">›</span></a>
       <div class="acts">
@@ -421,14 +498,14 @@
     const c = S.shops[slug];
     if (c && !force && Date.now() - c.at < 60000) return c;
     // Sadakat sütunları 5. parçayla gelir; çalıştırılmamışsa dükkan sayfası yine açılsın
-    const rows = await api.get('shops', `slug=eq.${q(slug)}&select=${SHOP_COLS},loyalty_target,loyalty_reward`)
+    const rows = await getOr('shops', `slug=eq.${q(slug)}&select=${SHOP_COLS},loyalty_target,loyalty_reward,off_peak,break_start,break_end`, `slug=eq.${q(slug)}&select=${SHOP_COLS}`)
       .catch((e) => { if (e.code === 'SETUP_MISSING') return api.get('shops', `slug=eq.${q(slug)}&select=${SHOP_COLS}`); throw e; });
     if (!rows || !rows.length) throw new AppError('SHOP_NOT_FOUND');
     const shop = rows[0];
     const [staff, services, reviews] = await Promise.all([
       api.get('staff', `shop_id=eq.${shop.id}&active=eq.true&select=id,name,title,photo&order=created_at`)
         .catch((e) => { if (e.code === 'SETUP_MISSING') return api.get('staff', `shop_id=eq.${shop.id}&active=eq.true&select=id,name,title&order=created_at`); throw e; }),
-      api.get('services', `shop_id=eq.${shop.id}&active=eq.true&select=id,staff_id,name,price,duration&order=price`),
+      getOr('services', `shop_id=eq.${shop.id}&active=eq.true&select=id,staff_id,name,price,duration,description,photo,compare_price&order=price`, `shop_id=eq.${shop.id}&active=eq.true&select=id,staff_id,name,price,duration&order=price`),
       api.get('reviews', `shop_id=eq.${shop.id}&select=id,author,rating,body,reply,created_at&order=created_at.desc&limit=50`),
     ]);
     S.shops[slug] = { shop, staff, services, reviews, at: Date.now() };
@@ -450,12 +527,13 @@
     const menu = staff.map((st) => {
       const sv = services.filter((v) => v.staff_id === st.id);
       if (!sv.length) return '';
+      const line = (v) => `${v.photo ? `<img class="svc-ph" src="${esc(api.photoUrl(v.photo))}" alt="" loading="lazy">` : ''}<span class="svc-tx">${esc(v.name)} <small class="mut">${v.duration} dk</small>${v.compare_price > v.price ? ' <span class="badge deal">Paket</span>' : ''}${v.description ? `<small class="desc">${esc(v.description)}</small>` : ''}</span><b>${v.compare_price > v.price ? `<s class="mut">${TL(v.compare_price)}</s> ` : ''}${TL(v.price)}</b>`;
       const head = `${avatar(st, 'lg')}<span class="who"><b>${esc(st.name)}</b><span class="mut">${esc(st.title)}</span></span>`;
       return `<section class="card staff-card">
         ${ok ? `<button class="staff-head" data-act="book-from" data-v="${st.id}|" aria-label="${esc(st.name)} ile randevu al">${head}<span class="go">Randevu al ›</span></button>` : `<div class="staff-head">${head}</div>`}
         <ul class="plain">${sv.map((v) => (ok
-          ? `<li><button class="svc-line" data-act="book-from" data-v="${st.id}|${v.id}" aria-label="${esc(st.name)}, ${esc(v.name)}, ${v.duration} dakika, ${TL(v.price)}: randevu al"><span>${esc(v.name)} <small class="mut">${v.duration} dk</small></span><b>${TL(v.price)}</b></button></li>`
-          : `<li class="svc-line"><span>${esc(v.name)} <small class="mut">${v.duration} dk</small></span><b>${TL(v.price)}</b></li>`)).join('')}</ul></section>`;
+          ? `<li><button class="svc-line" data-act="book-from" data-v="${st.id}|${v.id}" aria-label="${esc(st.name)}, ${esc(v.name)}, ${v.duration} dakika, ${TL(v.price)}: randevu al">${line(v)}</button></li>`
+          : `<li class="svc-line">${line(v)}</li>`)).join('')}</ul></section>`;
     }).join('');
     return `<a class="back" href="#/">‹ Berberler</a>
     ${pics ? `<div class="pics hero">${pics}</div>` : ''}
@@ -469,6 +547,7 @@
       ${s.instagram ? `<a class="sm" href="${esc(igLink(s.instagram))}" target="_blank" rel="noopener">Instagram</a>` : ''}
     </div>
     ${s.loyalty_target > 0 ? `<p class="card loyal"><b>Sadakat kartı:</b> her ${s.loyalty_target}. ziyaretinde ${esc(s.loyalty_reward || 'hediye')}. Damgaların Randevularım ekranında birikir.</p>` : ''}
+    ${(s.off_peak || []).length ? `<p class="card deal-card"><b>İndirimli saatler</b><br>${s.off_peak.map((r) => esc(dealText(r))).join('<br>')}</p>` : ''}
     ${ok && menu ? '' : `<p class="card hot">${ok ? 'Bu dükkan henüz hizmet eklemedi.' : 'Dükkan şu an online randevu almıyor.'}</p>`}
     ${menu ? `<h2>Ustalar ve fiyatlar</h2>${ok ? '<p class="hint">Ustaya ya da bir hizmete dokun, randevuya geç. Sonra birden fazla hizmet de seçebilirsin.</p>' : ''}${menu}` : ''}
     ${ok && menu ? `<a class="btn" href="#/b/${esc(s.slug)}/randevu">Randevu al</a>` : ''}
@@ -552,8 +631,14 @@
       else {
         const surge = b.slots[0].slot_surge;
         h += `<div class="slots" role="group" aria-labelledby="h-slot">${b.slots.map((x) =>
-          `<button class="slot" aria-pressed="${b.slot === x.slot_at}" data-act="pick-slot" data-v="${esc(x.slot_at)}">${esc(x.slot_label)}</button>`).join('')}</div>
-          <p class="mut">${surge ? `Bu gün yoğun: fiyat <b>${TL(b.slots[0].slot_price)}</b> (normalde ${TL(svc.price)}).` : `Fiyat ${TL(b.slots[0].slot_price)}.`}</p>`;
+          `<button class="slot${x.slot_discount ? ' disc' : ''}" aria-pressed="${b.slot === x.slot_at}" data-act="pick-slot" data-v="${esc(x.slot_at)}"${x.slot_discount ? ` aria-label="${esc(x.slot_label)}, yüzde ${x.slot_discount} indirimli"` : ''}>${esc(x.slot_label)}${x.slot_discount ? `<small>-%${x.slot_discount}</small>` : ''}</button>`).join('')}</div>
+          ${(() => {
+            const d = b.slots.filter((x) => x.slot_discount);
+            const full = b.slots.find((x) => !x.slot_discount);
+            const base = full ? full.slot_price : svc.price;
+            const main2 = surge && full ? `Bu gün yoğun: fiyat <b>${TL(base)}</b> (normalde ${TL(svc.price)}).` : `Fiyat ${TL(base)}.`;
+            return `<p class="mut">${main2}${d.length ? ` Yeşil saatlerde indirimli: <b>${TL(Math.min(...d.map((x) => x.slot_price)))}</b>'den başlayan fiyat.` : ''}</p>`;
+          })()}`;
       }
     }
     if (b.hold) h += holdHtml(s, staff, services);
@@ -570,7 +655,7 @@
       <div class="bar" aria-hidden="true"><i id="hold-bar"></i></div>
       <p><b>${esc(relDay(dateOf(b.hold.at)))}, ${esc(hm(b.hold.at))}</b></p>
       <p>${esc(st ? st.name : '')}, ${esc(pk.name)} (${pk.mins} dk)</p>
-      <p class="total">${TL(b.hold.price)}</p>${b.hold.surge ? `<p class="hot">Yoğun gün farkı dahil (normalde ${TL(b.hold.base)})</p>` : ''}
+      <p class="total">${TL(b.hold.price)}</p>${b.hold.surge ? `<p class="hot">Yoğun gün farkı dahil (normalde ${TL(b.hold.base)})</p>` : b.hold.price < b.hold.base ? `<p class="okc">İndirimli saat (normalde ${TL(b.hold.base)})</p>` : ''}
       <form data-form="confirm" novalidate>
         <label for="c-name">Adın ve soyadın</label>
         <input id="c-name" name="name" required minlength="2" maxlength="60" autocomplete="name" value="${esc(me.name)}">
@@ -790,6 +875,7 @@
       api.get('walkins', `shop_id=eq.${m.shop.id}&select=*&order=created_at`),
       api.get('waitlist', `shop_id=eq.${m.shop.id}&day=eq.${m.day}&select=*&order=created_at`),
     ]);
+    m.dayOff = await api.get('closures', `shop_id=eq.${m.shop.id}&day_from=lte.${m.day}&day_to=gte.${m.day}&select=staff_id,note`).catch(() => []);
     const phones = [...new Set(appts.filter((a) => a.customer_phone && a.kind !== 'block' && dateOf(a.starts_at) === m.day).map((a) => a.customer_phone))];
     const [packages, vis] = await Promise.all([
       m.role === 'staff' ? [] : api.get('customer_packages', `shop_id=eq.${m.shop.id}&select=*&order=created_at`).catch(() => []),
@@ -820,7 +906,10 @@
   }
   async function loadAdmin() { S.adminRows = await api.rpc('admin_shops'); }
   async function loadSettings() {
-    S.my.reviews = await api.get('reviews', `shop_id=eq.${S.my.shop.id}&select=*&order=created_at.desc&limit=100`);
+    [S.my.reviews, S.my.closures] = await Promise.all([
+      api.get('reviews', `shop_id=eq.${S.my.shop.id}&select=*&order=created_at.desc&limit=100`),
+      api.get('closures', `shop_id=eq.${S.my.shop.id}&day_to=gte.${today()}&select=*&order=day_from`).catch(() => null),
+    ]);
   }
   const staffName = (id) => ((S.my.staff || []).find((s) => s.id === id) || {}).name || '';
   const svcOf = (id) => (S.my.services || []).find((v) => v.id === id);
@@ -914,12 +1003,13 @@
         const on = pick && pick.staff === st.id && pick.t === t;
         return `<button class="cell free" aria-pressed="${!!on}" data-act="slot-pick" data-v="${st.id}|${t}" aria-label="${label} ${esc(st.name)}: boş">+</button>`;
       }).join('');
-      rows += `<div class="srow" style="--n:${staff.length}"><span class="stime">${label}</span>${cells}</div>`;
+      const brk = s.break_start && s.break_end && label >= s.break_start && label < s.break_end;
+      rows += `<div class="srow${brk ? ' brk' : ''}" style="--n:${staff.length}"><span class="stime">${label}${brk ? '<small>mola</small>' : ''}</span>${cells}</div>`;
       if (pick && pick.t === t) rows += quickHtml(staff.find((x) => x.id === pick.staff), t);
     }
     return `<h2 id="h-sched">Günün çizelgesi</h2>
       <p class="hint">Boş kutuya (+) dokun: o saat ve o çalışan için randevu ekle ya da saati kapat. Dolu kutuya dokununca randevunun ayrıntısı açılır.</p>
-      <div class="sched card"><div class="srow head" style="--n:${staff.length}"><span></span>${staff.map((st) => `<b class="shead">${esc(st.name)}</b>`).join('')}</div>${rows}</div>`;
+      <div class="sched card"><div class="srow head" style="--n:${staff.length}"><span></span>${staff.map((st) => `<b class="shead">${esc(st.name)}${(m.dayOff || []).some((c) => !c.staff_id || c.staff_id === st.id) ? '<small class="hot">izinli</small>' : ''}</b>`).join('')}</div>${rows}</div>`;
   }
   function quickHtml(st, t) {
     if (!st) return '';
@@ -1219,6 +1309,69 @@
           <span class="pl-dur"><label class="sr-only" for="pl-dx">Başka hizmetin süresi</label><select id="pl-dx" name="dx">${DURS.map((x) => `<option value="${x}" ${x === 30 ? 'selected' : ''}>${x} dk</option>`).join('')}</select></span></div>
         <button class="btn">Fiyat listesini kaydet</button></form></section>`;
   }
+  function timeHtml() {
+    const m = S.my;
+    const s = m.shop;
+    if (m.closures == null) return '';
+    const who = (id) => (id ? staffName(id) : 'Bütün dükkan');
+    const span = (c) => (c.day_from === c.day_to ? longDay(c.day_from) : `${dLabel(c.day_from, { day: 'numeric', month: 'long' })} – ${dLabel(c.day_to, { day: 'numeric', month: 'long' })}`);
+    return `<section class="card" id="s-time"><h2 style="margin-top:0">Mola, izin ve boşluk</h2>
+      <form data-form="breaks" novalidate>
+        <p class="mut">Öğle arası her gün bütün ustalar için kapalı olur. Boş bırakırsan mola yok.</p>
+        <div class="two"><div><label for="b-s">Mola başı</label><input id="b-s" name="break_start" type="time" value="${esc(s.break_start || '')}"></div>
+        <div><label for="b-e">Mola sonu</label><input id="b-e" name="break_end" type="time" value="${esc(s.break_end || '')}"></div></div>
+        <label for="b-buf">Randevular arası boşluk</label><select id="b-buf" name="buffer">${[0, 5, 10, 15, 20].map((x) => `<option value="${x}" ${(s.buffer_minutes || 0) === x ? 'selected' : ''}>${x ? `${x} dakika (temizlik, hazırlık)` : 'Boşluk yok'}</option>`).join('')}</select>
+        <p class="hint">Müşteri bu boşluğu görmez; sadece arka arkaya randevu verilmez.</p>
+        <button class="btn sec">Kaydet</button></form>
+      <h3>İzin günleri</h3>
+      ${m.closures.length ? `<ul class="plain">${m.closures.map((c) => `<li class="row pkg"><span><b>${esc(who(c.staff_id))}</b>: ${esc(span(c))}${c.note ? ` <span class="mut">(${esc(c.note)})</span>` : ''}</span><button class="sm" data-act="closure-del" data-v="${c.id}" data-two="1">Sil</button></li>`).join('')}</ul>` : '<p class="mut">Yaklaşan izin yok.</p>'}
+      <form data-form="closure-add" class="svc-row" novalidate>
+        <label for="cl-who">Kim</label><select id="cl-who" name="staff"><option value="">Bütün dükkan (tatil)</option>${m.staff.filter((st) => st.active).map((st) => `<option value="${st.id}">${esc(st.name)}</option>`).join('')}</select>
+        <div class="two"><div><label for="cl-from">İlk gün</label><input id="cl-from" name="from" type="date" min="${today()}" value="${today()}"></div>
+        <div><label for="cl-to">Son gün</label><input id="cl-to" name="to" type="date" min="${today()}" value="${today()}"></div></div>
+        <label for="cl-note">Not (isteğe bağlı)</label><input id="cl-note" name="note" maxlength="80" placeholder="Örn. Bayram, yıllık izin">
+        <p class="hint">Bu günlerde müşteri o ustadan (ya da dükkandan) online randevu alamaz. Var olan randevular silinmez.</p>
+        <button class="btn sec">İzni ekle</button></form></section>`;
+  }
+  function dealsHtml() {
+    const s = S.my.shop;
+    if (!Array.isArray(s.off_peak)) return '';
+    return `<section class="card" id="s-deals"><h2 style="margin-top:0">İndirimli saatler</h2>
+      <p class="mut">Boş geçen saatleri doldur: bu saatlerde online randevu indirimli olur. Müşteri listede "İndirimli saat" rozetini görür.</p>
+      ${s.off_peak.length ? `<ul class="plain">${s.off_peak.map((r, i) => `<li class="row pkg"><span>${esc(dealText(r))}</span><button class="sm" data-act="deal-del" data-v="${i}" data-two="1">Sil</button></li>`).join('')}</ul>` : ''}
+      <form data-form="deal-add" class="svc-row" novalidate><fieldset class="days"><legend>Günler</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="chk"><input type="checkbox" name="g${d}" ${d >= 1 && d <= 5 ? 'checked' : ''}>${DOW_SHORT[d]}</label>`).join('')}</fieldset>
+        <div class="two"><div><label for="dl-f">Başlangıç</label><input id="dl-f" name="from" type="time" value="10:00"></div><div><label for="dl-t">Bitiş</label><input id="dl-t" name="to" type="time" value="13:00"></div></div>
+        <label for="dl-p">İndirim</label><select id="dl-p" name="pct">${[5, 10, 15, 20, 25, 30, 40, 50].map((x) => `<option value="${x}" ${x === 15 ? 'selected' : ''}>%${x}</option>`).join('')}</select>
+        <button class="btn sec">İndirimli saat ekle</button></form></section>`;
+  }
+  function bundleHtml() {
+    const m = S.my;
+    const rank = (n) => { const i = CATALOG.findIndex((c) => c[0] === n); return i < 0 ? 99 : i; };
+    const names = [...new Set(m.services.filter((v) => v.active && !(v.compare_price > 0)).map((v) => v.name))].sort((a, b) => rank(a) - rank(b));
+    if (names.length < 2) return '';
+    const packs = [...new Set(m.services.filter((v) => v.active && v.compare_price > 0).map((v) => v.name))];
+    return `<section class="card" id="s-bundle"><h2 style="margin-top:0">Kampanya paketi</h2>
+      <p class="mut">Birkaç hizmeti indirimli bir paket yap. Müşteri normal fiyatı üstü çizili görür. Paket, seçilen hizmetlerin hepsini yapan ustalara eklenir.</p>
+      ${packs.length ? `<p>Paketlerin: ${packs.map((n) => `<b>${esc(n)}</b>`).join(', ')}. Fiyatını fiyat listesinden değiştirebilir ya da silebilirsin.</p>` : ''}
+      <form data-form="bundle" novalidate><fieldset class="days"><legend>Pakete girecek hizmetler</legend>${names.map((n, i) => `<label class="chk"><input type="checkbox" name="b${i}" value="${esc(n)}">${esc(n)}</label>`).join('')}</fieldset>
+        <label for="bd-p">Paket fiyatı (₺)</label><input id="bd-p" name="price" type="number" inputmode="numeric" min="0" max="100000" step="5">
+        <button class="btn sec">Paketi oluştur</button></form></section>`;
+  }
+  function svcInfoHtml() {
+    const m = S.my;
+    const names = [...new Set(m.services.filter((v) => v.active).map((v) => v.name))];
+    if (!names.length || !('description' in (m.services[0] || {}))) return '';
+    S.my.infoNames = names;
+    return `<section class="card" id="s-svcinfo"><h2 style="margin-top:0">Hizmet açıklamaları ve fotoğrafları</h2>
+      <p class="mut">Kısa bir açıklama ve örnek fotoğraf müşterinin doğru hizmeti seçmesini kolaylaştırır. İsteğe bağlı.</p>
+      <form data-form="svc-info" novalidate>${names.map((n, i) => {
+        const v = m.services.find((x) => x.name === n && x.active) || {};
+        return `<div class="svc-row"><p class="row"><b>${esc(n)}</b>${v.photo ? `<img class="svc-ph" src="${esc(api.photoUrl(v.photo))}" alt="${esc(n)} örnek fotoğrafı">` : ''}</p>
+          <label for="si-${i}">Açıklama</label><input id="si-${i}" name="i${i}" maxlength="160" value="${esc(v.description || '')}" placeholder="Örn. Makine ve makasla, yıkama dahil">
+          <div class="acts"><label for="sip-${i}" class="sm file-btn">${v.photo ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}</label><input id="sip-${i}" class="sr-only svc-photo" type="file" accept="image/*" data-i="${i}">
+          ${v.photo ? `<button type="button" class="sm" data-act="svc-photo-del" data-v="${i}" data-two="1">Fotoğrafı kaldır</button>` : ''}</div></div>`;
+      }).join('')}<button class="btn sec">Açıklamaları kaydet</button></form></section>`;
+  }
   function staffAccountHtml(st) {
     const m = S.my;
     const acc = (m.accounts || []).find((x) => x.staff_id === st.id);
@@ -1302,6 +1455,8 @@
     <datalist id="svc-names"><option value="Saç"><option value="Sakal"><option value="Saç + sakal"><option value="Çocuk tıraşı (12 yaş altı)"><option value="Yıkama + fön"><option value="Cilt bakımı"><option value="Kaş alma"><option value="Ağda"><option value="Damat tıraşı"></datalist>
 
     ${priceListHtml()}
+    ${bundleHtml()}
+    ${svcInfoHtml()}
     <section class="card" id="s-staff"><h2 style="margin-top:0">Personel ve hizmetler</h2>
       <p class="mut">Her personelin fiyatı ve süresi ayrı girilir. Süre, randevu saatlerinin hesaplanmasında kullanılır.</p>
       ${staffHtml}
@@ -1314,6 +1469,8 @@
       <label for="h-slot">Randevu aralığı</label><select id="h-slot" name="slot">${[15, 30, 60].map((g) => `<option value="${g}" ${g === s.slot_minutes ? 'selected' : ''}>${g} dakikada bir</option>`).join('')}</select>
       <button class="btn">Saatleri kaydet</button></form></section>
 
+    ${timeHtml()}
+    ${dealsHtml()}
     <section class="card" id="s-pricing"><h2 style="margin-top:0">Yoğun gün fiyatı</h2><form data-form="pricing" novalidate>
       <label class="chk"><input type="checkbox" name="auto" ${s.auto_pricing ? 'checked' : ''}>Yoğun günlerde otomatik fiyat farkı uygula</label>
       <div class="two"><div><label for="pr-th">Günlük randevu eşiği</label><input id="pr-th" name="threshold" type="number" inputmode="numeric" min="1" max="200" value="${s.surge_threshold}"></div>
@@ -1500,6 +1657,8 @@
       redraw();
     },
     sort(btn) { S.sort = btn.dataset.v; store.set('rv_sort', S.sort); redraw(); },
+    filt(btn) { const k = btn.dataset.v; S.filt = { ...(S.filt || {}), [k]: !(S.filt || {})[k] }; store.set('rv_filt', S.filt); redraw(); after(S.route); },
+    view(btn) { S.view = btn.dataset.v; store.set('rv_view', S.view); redraw(); after(S.route); },
     gps: (btn) => busy(btn, async () => {
       try { const c = await geo(); S.loc = { name: 'Konumum', c }; store.set('rv_loc', S.loc); S.sort = 'near'; redraw(); toast('Konumun alındı. En yakın dükkanlar üstte.'); }
       catch { toast('Konum alınamadı. Konum iznini aç ya da listeden semt seç.', true); }
@@ -1651,6 +1810,29 @@
         await api.removeFiles([path]).catch(() => {});
         await api.patch('shops', `id=eq.${S.my.shop.id}`, { photos: (S.my.shop.photos || []).filter((p) => p !== path) });
         S.disc = null;
+        await refreshMy();
+        toast('Fotoğraf kaldırıldı.');
+      });
+    },
+    'closure-del': (btn) => { if (!twoStep(btn)) return; busy(btn, async () => { await api.del('closures', `id=eq.${btn.dataset.v}`); await refreshMy(); toast('İzin silindi.'); }); },
+    'deal-del': (btn) => {
+      if (!twoStep(btn)) return;
+      busy(btn, async () => {
+        const list = (S.my.shop.off_peak || []).filter((_, i) => i !== Number(btn.dataset.v));
+        await api.patch('shops', `id=eq.${S.my.shop.id}`, { off_peak: list });
+        S.disc = null;
+        await refreshMy();
+        toast('İndirimli saat silindi.');
+      });
+    },
+    'svc-photo-del': (btn) => {
+      if (!twoStep(btn)) return;
+      busy(btn, async () => {
+        const n = S.my.infoNames[Number(btn.dataset.v)];
+        const old = (S.my.services.find((v) => v.name === n && v.photo) || {}).photo;
+        if (old) await api.removeFiles([old]).catch(() => {});
+        await api.patch('services', `shop_id=eq.${S.my.shop.id}&name=eq.${q(n)}`, { photo: '' });
+        Object.keys(S.shops).forEach((k) => { S.shops[k].at = 0; });
         await refreshMy();
         toast('Fotoğraf kaldırıldı.');
       });
@@ -1905,6 +2087,65 @@
       await refreshMy();
       toast('Personel kaydedildi.');
     },
+    async breaks(d) {
+      const a = String(d.break_start || '');
+      const b = String(d.break_end || '');
+      if ((a && !b) || (!a && b)) { toast('Öğle arası için başlangıç ve bitişi birlikte yaz ya da ikisini de boş bırak.', true); return; }
+      if (a && b && b <= a) { toast('Öğle arası bitişi başlangıçtan sonra olmalı.', true); return; }
+      await api.patch('shops', `id=eq.${S.my.shop.id}`, { break_start: a, break_end: b, buffer_minutes: Number(d.buffer) || 0 });
+      Object.keys(S.shops).forEach((k) => { S.shops[k].at = 0; });
+      S.disc = null;
+      await refreshMy();
+      toast(a ? `Öğle arası ${a}–${b} kaydedildi.` : 'Mola ve boşluk ayarı kaydedildi.');
+    },
+    async 'closure-add'(d) {
+      if (!d.from || !d.to || d.to < d.from) { toast('Son gün ilk günden önce olamaz.', true); return; }
+      await api.insert('closures', [{ shop_id: S.my.shop.id, staff_id: d.staff || null, day_from: d.from, day_to: d.to, note: String(d.note || '').trim().slice(0, 80) }]);
+      S.disc = null;
+      await refreshMy();
+      toast(`${d.staff ? staffName(d.staff) : 'Dükkan'} için izin eklendi. O günlerde online randevu alınamaz.`);
+    },
+    async 'deal-add'(d) {
+      const days = [1, 2, 3, 4, 5, 6, 0].filter((x) => d[`g${x}`]);
+      if (!days.length) { toast('En az bir gün seç.', true); return; }
+      if (!d.from || !d.to || d.to <= d.from) { toast('Bitiş saati başlangıçtan sonra olmalı.', true); return; }
+      const list = [...(S.my.shop.off_peak || []), { days, from: d.from, to: d.to, pct: Number(d.pct) || 10 }].slice(0, 10);
+      await api.patch('shops', `id=eq.${S.my.shop.id}`, { off_peak: list });
+      S.disc = null;
+      Object.keys(S.shops).forEach((k) => { S.shops[k].at = 0; });
+      await refreshMy();
+      toast(`İndirimli saat eklendi: ${dealText(list[list.length - 1])}.`);
+    },
+    async bundle(d) {
+      const m = S.my;
+      const picks = Object.keys(d).filter((k) => /^b\d+$/.test(k)).map((k) => d[k]);
+      if (picks.length < 2) { toast('Pakete en az iki hizmet seç.', true); return; }
+      const price = Math.round(Number(d.price));
+      if (!(price > 0 && price <= 100000)) { toast('Paket fiyatını yaz.', true); return; }
+      const name = `${picks.join(' + ')} (paket)`.slice(0, 40);
+      const rows = [];
+      m.staff.filter((st) => st.active).forEach((st) => {
+        const sv = picks.map((n) => m.services.find((v) => v.staff_id === st.id && v.name === n && v.active));
+        if (sv.some((v) => !v)) return;
+        const normal = sv.reduce((x, v) => x + v.price, 0);
+        rows.push({ staff_id: st.id, name, price, compare_price: Math.max(normal, price), duration: sv.reduce((x, v) => x + v.duration, 0), active: true });
+      });
+      if (!rows.length) { toast('Bu hizmetlerin hepsini yapan usta yok.', true); return; }
+      await api.upsert('services', rows, 'staff_id,name');
+      S.disc = null;
+      Object.keys(S.shops).forEach((k) => { S.shops[k].at = 0; });
+      await refreshMy();
+      toast(`${name} oluşturuldu: ${TL(price)} (normalde ${TL(rows[0].compare_price)}). ${rows.length} ustaya eklendi.`);
+    },
+    async 'svc-info'(d) {
+      const names = S.my.infoNames || [];
+      const changes = names.map((n, i) => [n, String(d[`i${i}`] || '').trim().slice(0, 160)])
+        .filter(([n, desc]) => (S.my.services.find((v) => v.name === n && v.active) || {}).description !== desc);
+      for (const [n, desc] of changes) await api.patch('services', `shop_id=eq.${S.my.shop.id}&name=eq.${q(n)}`, { description: desc });
+      Object.keys(S.shops).forEach((k) => { S.shops[k].at = 0; });
+      await refreshMy();
+      toast(changes.length ? `${changes.length} hizmetin açıklaması kaydedildi.` : 'Değişiklik yok.');
+    },
     async 'price-list'(d, form) {
       const m = S.my;
       const crewAll = m.staff.filter((st) => st.active);
@@ -2026,7 +2267,23 @@
   });
   document.addEventListener('change', (ev) => {
     const t = ev.target;
+    if (t.id === 'price-f') { S.filt = { ...(S.filt || {}), price: t.value }; store.set('rv_filt', S.filt); redraw(); after(S.route); return; }
     if (t.id === 'loc') { S.loc = { name: t.value, c: PLACES[t.value] || (S.loc && S.loc.c) }; store.set('rv_loc', S.loc); redraw(); }
+    else if (t.classList.contains('svc-photo') && t.files && t.files[0]) {
+      const n = S.my.infoNames[Number(t.dataset.i)];
+      busy(t, async () => {
+        toast('Fotoğraf yükleniyor…');
+        const blob = await resize(t.files[0]);
+        const path = `${S.my.shop.id}/svc-${Date.now()}-${rand4()}.jpg`;
+        await api.upload(path, blob);
+        const old = (S.my.services.find((v) => v.name === n && v.photo) || {}).photo;
+        await api.patch('services', `shop_id=eq.${S.my.shop.id}&name=eq.${q(n)}`, { photo: path });
+        if (old) api.removeFiles([old]).catch(() => {});
+        Object.keys(S.shops).forEach((k) => { S.shops[k].at = 0; });
+        await refreshMy();
+        toast(`${n} fotoğrafı eklendi.`);
+      });
+    }
     else if (t.classList.contains('staff-photo') && t.files && t.files[0]) {
       const st = S.my.staff.find((x) => x.id === t.dataset.staff);
       busy(t, async () => {
