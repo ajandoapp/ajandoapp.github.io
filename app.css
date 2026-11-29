@@ -308,3 +308,17 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .biz-cta p { margin: 0 0 6px; }
 [data-app="isletme"] .top { background: linear-gradient(90deg, #0F1A2B 0%, #0F1A2B 70%, #3A2A10 100%); }
 .biz-top { margin-top: 4px; border-color: #D9A441; }
+
+/* sürüm 15: ustalar şeridi */
+.crew-strip { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 0; margin: 12px 0 4px; }
+.crew-strip li { min-width: 0; }
+.crew-card { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; position: relative; }
+.crew-card[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.crew-tx { display: flex; flex-direction: column; min-width: 0; }
+.crew-tx b { line-height: 1.2; overflow-wrap: anywhere; }
+.crew-tx small { color: var(--mut); font-size: 12.5px; line-height: 1.3; }
+.crew-n { margin-left: auto; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--bg); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
+.crew-card .av { width: 36px; height: 36px; }
+.crew-card[aria-pressed="true"] .crew-n { background: var(--ink); color: var(--card); }
+.av.ph.all { background: var(--ink); font-size: 17px; }
+.focus-note { margin: 4px 0 0; font-size: 14px; }

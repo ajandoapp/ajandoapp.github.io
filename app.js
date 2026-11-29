@@ -921,7 +921,7 @@
       api.get('staff_accounts', `shop_id=eq.${shop.id}&select=staff_id,user_id,code,code_expires`).catch((e) => e),
     ]);
     const missing5 = accounts instanceof AppError;
-    S.my = { ...(S.my || {}), shop, staff, services, day, isAdmin, setupMissing: setupMissing || missing5, role: 'owner', me: null, accounts: missing5 ? [] : accounts, contact: contacts[0] || null };
+    S.my = { ...(S.my || {}), shop, staff, services, day, isAdmin, setupMissing: setupMissing || missing5, role: 'owner', me: null, accounts: missing5 ? [] : accounts, contact: contacts[0] || null, focus: S.my && S.my.focus != null ? S.my.focus : store.get('rv_focus', '') };
   }
   async function loadToday() {
     const m = S.my;
@@ -972,7 +972,8 @@
   const staffName = (id) => ((S.my.staff || []).find((s) => s.id === id) || {}).name || '';
   const svcOf = (id) => (S.my.services || []).find((v) => v.id === id);
   const isStaff = () => !!(S.my && S.my.role === 'staff');
-  const crew = (m) => (m.role === 'staff' ? m.staff.filter((st) => st.id === m.me) : m.staff);
+  // Çizelgede görünen ustalar: usta hesabında kendisi; sahipte seçili usta ya da hepsi
+  const crew = (m) => (m.role === 'staff' ? m.staff.filter((st) => st.id === m.me) : m.focus ? m.staff.filter((st) => st.id === m.focus) : m.staff);
   const pkgsOf = (k) => (S.my.packages || []).filter((p) => p.ckey === k);
 
   function barberShell(tab, body) {
@@ -1088,14 +1089,40 @@
         <button type="button" class="sm" data-act="pick-cancel" data-v="">Vazgeç</button></div>
       <p class="hint">Eklenen ya da kapatılan saati müşteriler online alamaz.</p></form>`;
   }
+  // Ustalar şeridi: her usta ayrı kart; dokununca sadece onun randevuları
+  function crewStripHtml() {
+    const m = S.my;
+    const active = m.staff.filter((st) => st.active);
+    if (m.role === 'staff' || active.length < 2) return '';
+    const isToday = m.day === today();
+    const nowIso = new Date().toISOString();
+    const live = (m.appts || []).filter((a) => dateOf(a.starts_at) === m.day && a.kind !== 'block' && (a.status === 'confirmed' || a.status === 'completed'));
+    const off = (id) => (m.dayOff || []).some((c) => !c.staff_id || c.staff_id === id);
+    const card = (id, title, sub, count, av, label) => `<li><button class="crew-card" data-act="focus" data-v="${id}" aria-pressed="${(m.focus || '') === id}" aria-label="${esc(label)}">
+      ${av}<span class="crew-tx"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="crew-n" aria-hidden="true">${count}</span></button></li>`;
+    const cards = active.map((st) => {
+      const mine = live.filter((a) => a.staff_id === st.id).sort((a, b) => (a.starts_at < b.starts_at ? -1 : 1));
+      const cur = isToday && mine.find((a) => a.starts_at <= nowIso && a.ends_at > nowIso && a.status === 'confirmed');
+      const next = mine.find((a) => (isToday ? a.starts_at > nowIso : true) && a.status === 'confirmed');
+      const sub = off(st.id) ? 'İzinli'
+        : cur ? `Şimdi: ${cur.customer_name.split(' ')[0]}`
+        : next ? `${isToday ? 'Sıradaki' : 'İlk'} ${hm(next.starts_at)}`
+        : mine.length ? 'Bugünkü işler bitti' : 'Randevu yok';
+      return card(st.id, st.name, sub, mine.length, avatar(st), `${st.name}: ${mine.length} randevu, ${sub}. Sadece onun randevularını göster`);
+    }).join('');
+    const all = card('', 'Hepsi', `${active.length} usta`, live.length, '<span class="av ph all" aria-hidden="true">✂</span>', `Bütün ustalar: ${live.length} randevu`);
+    return `<h2 class="sr-only">Ustalar</h2><ul class="crew-strip" role="list">${all}${cards}</ul>`;
+  }
   function todayHtml() {
     const m = S.my;
     const s = m.shop;
     const staffMode = m.role === 'staff';
-    const dayAppts = (m.appts || []).filter((a) => dateOf(a.starts_at) === m.day && (!staffMode || a.staff_id === m.me));
+    if (m.focus && !m.staff.some((st) => st.id === m.focus && st.active)) m.focus = '';
+    const focusName = m.focus ? staffName(m.focus) : '';
+    const dayAppts = (m.appts || []).filter((a) => dateOf(a.starts_at) === m.day && (!staffMode || a.staff_id === m.me) && (!m.focus || a.staff_id === m.focus));
     const live = dayAppts.filter((a) => a.kind !== 'block' && (a.status === 'confirmed' || a.status === 'completed'));
     const sum = (arr) => arr.reduce((x, a) => x + (a.price || 0), 0);
-    const opts = m.staff.filter((st) => st.active).flatMap((st) => m.services.filter((v) => v.staff_id === st.id && v.active)
+    const opts = m.staff.filter((st) => st.active && (!m.focus || st.id === m.focus)).flatMap((st) => m.services.filter((v) => v.staff_id === st.id && v.active)
       .map((v) => `<option value="${st.id}|${v.id}">${esc(st.name)}: ${esc(v.name)} (${v.duration} dk, ${TL(v.price)})</option>`)).join('');
     const waiting = (m.waitlist || []).filter((w) => w.status === 'waiting');
     const freed = dayAppts.some((a) => a.status === 'cancelled') && waiting.length;
@@ -1106,6 +1133,8 @@
       <b>${esc(relDay(m.day))}${m.day !== today() && m.day !== addDays(today(), 1) ? '' : `<br><span class="mut">${esc(dLabel(m.day, { day: 'numeric', month: 'long' }))}</span>`}</b>
       <button class="sm" data-act="day" data-v="1" aria-label="Sonraki gün">›</button></div>
     ${m.day !== today() ? '<button class="lnk" data-act="day" data-v="0">Bugüne dön</button>' : ''}
+    ${crewStripHtml()}
+    ${focusName ? `<p class="focus-note">Sadece <b>${esc(focusName)}</b> gösteriliyor. <button class="lnk" data-act="focus" data-v="">Hepsini göster</button></p>` : ''}
     <div class="stats">
       <div class="card"><span class="mut">Randevu</span><b>${live.length}</b></div>
       <div class="card"><span class="mut">Beklenen</span><b>${TL(sum(live))}</b></div>
@@ -1114,7 +1143,7 @@
     <p class="hint">Son güncelleme ${esc(hm(new Date(m.loadedAt || Date.now()).toISOString()))}. <button class="lnk" data-act="refresh" data-v="">Yenile</button></p>
     ${freed ? `<p class="card hot">İptal olan saat var ve bekleme listesinde ${waiting.length} kişi bekliyor. Aşağıdan WhatsApp ile haber ver.</p>` : ''}
     ${scheduleHtml()}
-    <h2>Randevular</h2>
+    <h2>${focusName ? `${esc(focusName)} randevuları` : 'Randevular'}</h2>
     <section class="card">${dayAppts.length ? `<ul class="plain">${dayAppts.map(apptHtml).join('')}</ul>` : '<p class="mut">Bu gün için randevu yok.</p>'}</section>
     ${!staffMode && m.day === today() && opts ? `<details class="card" id="add-box" ${m.addOpen ? 'open' : ''}><summary>Kapıdan gelen müşteriyi sıraya ekle</summary>
       <form data-form="add-appt" novalidate>
@@ -1831,6 +1860,14 @@
       toast(on ? 'Online randevu açıldı.' : 'Online randevu kapatıldı. Müşteriler yeni randevu alamaz.');
       redraw();
     }),
+    focus: (btn) => {
+      const id = btn.dataset.v || '';
+      S.my.focus = S.my.focus === id ? '' : id;
+      store.set('rv_focus', S.my.focus);
+      redraw();
+      const el = $(`.crew-card[data-v="${id}"]`) || $('.crew-strip');
+      if (el) el.focus({ preventScroll: true });
+    },
     day: (btn) => busy(btn, async () => { const v = Number(btn.dataset.v); S.my.day = v === 0 ? today() : addDays(S.my.day, v); S.my.pick = null; await loadToday(); redraw(); }),
     st: (btn) => {
       if (btn.dataset.two && !twoStep(btn)) return;
