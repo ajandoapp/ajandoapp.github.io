@@ -722,6 +722,8 @@
       <label for="o-name">Dükkan adı</label><input id="o-name" name="name" required minlength="2" maxlength="80" placeholder="Örn. Makas &amp; Ustura">
       <label for="o-dist">Semt</label><select id="o-dist" name="district">${Object.keys(PLACES).map((k) => `<option>${esc(k)}</option>`).join('')}<option value="">Diğer</option></select>
       <label for="o-phone">Dükkan telefonu (isteğe bağlı, müşteriler görür)</label><input id="o-phone" name="phone" type="tel" inputmode="tel" placeholder="0312 xxx xx xx ya da 05xx xxx xx xx">
+      <label for="o-staff">Ustaların (isteğe bağlı)</label><input id="o-staff" name="staff" maxlength="300" placeholder="Örn. Kemal, Emre, Yusuf" autocomplete="off">
+      <p class="hint">Virgülle ayırarak yaz. Sonra fiyat listesinde hepsine tek seferde fiyat verirsin.</p>
       <h2>Berber olduğunu doğrulayalım</h2>
       <p class="mut">Yeni dükkanlar onaylandıktan sonra müşterilere görünür. Seni bu numaradan arayıp teyit ederiz. Bu bilgiler müşterilere gösterilmez.</p>
       <label for="o-owner">Adın ve soyadın</label><input id="o-owner" name="owner_name" required minlength="2" maxlength="80" autocomplete="name">
@@ -1180,6 +1182,43 @@
       box.innerHTML = `<svg class="qr" viewBox="0 0 ${n + 8} ${n + 8}" role="img" aria-label="Dükkan randevu linkinin QR kodu"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
     } catch { box.innerHTML = '<p class="mut">QR kod oluşturulamadı.</p>'; }
   }
+  // Berberlerin çoğunun sunduğu hizmetler: berber sadece fiyat yazar, boş bıraktığı dükkanda görünmez
+  const CATALOG = [
+    ['Saç', 30], ['Sakal', 20], ['Saç + sakal', 45], ['Çocuk tıraşı (12 yaş altı)', 25], ['Yıkama + fön', 15],
+    ['Yüz maskesi', 15], ['Cilt bakımı', 40], ['Kaş alma', 10], ['Ağda (yüz)', 15], ['Saç boyama', 60],
+    ['Sakal boyama', 30], ['Keratin bakımı', 90], ['Bakım paketi (saç + sakal + maske)', 75], ['Damat tıraşı', 90],
+  ];
+  const DURS = [10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180];
+  function priceListHtml() {
+    const m = S.my;
+    const crewAll = m.staff.filter((st) => st.active);
+    if (!crewAll.length) return '';
+    const names = [...new Set([...CATALOG.map((c) => c[0]), ...m.services.map((v) => v.name)])];
+    const multi = crewAll.length > 1;
+    const rows = names.map((n, i) => {
+      const per = crewAll.map((st) => m.services.find((v) => v.staff_id === st.id && v.name === n && v.active));
+      const offered = per.filter(Boolean).map((v) => v.price);
+      const same = offered.length === 0 || (offered.length === crewAll.length && offered.every((x) => x === offered[0]));
+      const cat = CATALOG.find((c) => c[0] === n);
+      const dur = (per.find(Boolean) || {}).duration || (cat ? cat[1] : 30);
+      const durs = DURS.includes(dur) ? DURS : [...DURS, dur].sort((a, b) => a - b);
+      return `<div class="pl-row${offered.length ? ' on' : ''}" data-i="${i}"><input type="hidden" name="n${i}" value="${esc(n)}">
+        <label for="pl-p-${i}" class="pl-name">${esc(n)}</label>
+        <span class="pl-in"><input id="pl-p-${i}" name="p${i}" type="number" inputmode="numeric" min="0" max="100000" step="5" placeholder="${same ? 'Yok' : 'Ustaya göre'}" value="${same && offered.length ? offered[0] : ''}" aria-describedby="pl-help"><span aria-hidden="true">₺</span></span>
+        <span class="pl-dur"><label class="sr-only" for="pl-d-${i}">${esc(n)} süresi</label><select id="pl-d-${i}" name="d${i}" data-orig="${dur}">${durs.map((x) => `<option value="${x}" ${x === dur ? 'selected' : ''}>${x} dk</option>`).join('')}</select></span>
+        ${multi ? `<details class="pl-staff" ${same ? '' : 'open'}><summary>Ustaya göre farklı fiyat</summary>${crewAll.map((st, k) => `<div class="pl-srow"><label for="pl-s-${i}-${k}">${esc(st.name)}</label>
+          <span class="pl-in"><input id="pl-s-${i}-${k}" name="s${i}:${st.id}" type="number" inputmode="numeric" min="0" max="100000" step="5" placeholder="Yapmıyor" value="${per[k] ? per[k].price : ''}"><span aria-hidden="true">₺</span></span></div>`).join('')}</details>` : ''}
+      </div>`;
+    }).join('');
+    return `<section class="card" id="s-menu"><h2 style="margin-top:0">Fiyat listesi</h2>
+      <p class="mut" id="pl-help">Sadece fiyatları yaz. Fiyatı boş bıraktığın hizmet dükkanında görünmez. ${multi ? 'Fiyat bütün ustalara uygulanır; bir ustanın fiyatı farklıysa ya da o hizmeti yapmıyorsa "Ustaya göre farklı fiyat"ı aç.' : ''}</p>
+      <form data-form="price-list" novalidate><div class="pl">${rows}</div>
+        <div class="pl-row pl-new"><label for="pl-nx" class="pl-name">Başka hizmet</label>
+          <input id="pl-nx" name="nx" maxlength="40" placeholder="Hizmet adı" list="svc-names">
+          <span class="pl-in"><label class="sr-only" for="pl-px">Başka hizmetin fiyatı</label><input id="pl-px" name="px" type="number" inputmode="numeric" min="0" max="100000" step="5" placeholder="Fiyat"><span aria-hidden="true">₺</span></span>
+          <span class="pl-dur"><label class="sr-only" for="pl-dx">Başka hizmetin süresi</label><select id="pl-dx" name="dx">${DURS.map((x) => `<option value="${x}" ${x === 30 ? 'selected' : ''}>${x} dk</option>`).join('')}</select></span></div>
+        <button class="btn">Fiyat listesini kaydet</button></form></section>`;
+  }
   function staffAccountHtml(st) {
     const m = S.my;
     const acc = (m.accounts || []).find((x) => x.staff_id === st.id);
@@ -1209,6 +1248,7 @@
           ${st.photo ? `<button class="sm" data-act="staff-photo-del" data-v="${st.id}" data-two="1">Fotoğrafı kaldır</button>` : ''}
           <p class="hint">Müşteriler ustayı fotoğrafıyla görür. Yüz net, ışıklı bir fotoğraf seç.</p></div>
         ${staffAccountHtml(st)}
+        <details class="svc-edit"><summary>${esc(st.name)}: hizmetleri tek tek düzenle (${sv.filter((v) => v.active).length})</summary>
         ${sv.map((v) => `<form data-form="svc" class="svc-row" novalidate><input type="hidden" name="id" value="${v.id}"><input type="hidden" name="staff" value="${st.id}">
           <p><b>${esc(v.name)}</b></p><div class="two">
           <div><label for="vp-${v.id}">Fiyat (₺)</label><input id="vp-${v.id}" name="price" type="number" inputmode="numeric" min="0" max="100000" step="5" required value="${v.price}"></div>
@@ -1219,7 +1259,7 @@
           <label for="nv-${st.id}">Hizmet adı</label><input id="nv-${st.id}" name="name" list="svc-names" required minlength="2" maxlength="40" placeholder="Örn. Saç">
           <div class="two"><div><label for="nvp-${st.id}">Fiyat (₺)</label><input id="nvp-${st.id}" name="price" type="number" inputmode="numeric" min="0" max="100000" step="5" required></div>
           <div><label for="nvd-${st.id}">Süre (dk)</label><input id="nvd-${st.id}" name="duration" type="number" inputmode="numeric" min="5" max="480" step="5" required value="30"></div></div>
-          <button class="btn sec">Hizmeti ekle</button></form></article>`;
+          <button class="btn sec">Hizmeti ekle</button></form></details></article>`;
     }).join('');
     const hours = DAYS.map(([k, n]) => {
       const h = s.hours[k];
@@ -1261,6 +1301,7 @@
       ${(s.photos || []).length < 8 ? '<label for="photo-in">Fotoğraf ekle</label><input id="photo-in" type="file" accept="image/jpeg,image/png,image/webp" multiple>' : ''}</section>
     <datalist id="svc-names"><option value="Saç"><option value="Sakal"><option value="Saç + sakal"><option value="Çocuk tıraşı (12 yaş altı)"><option value="Yıkama + fön"><option value="Cilt bakımı"><option value="Kaş alma"><option value="Ağda"><option value="Damat tıraşı"></datalist>
 
+    ${priceListHtml()}
     <section class="card" id="s-staff"><h2 style="margin-top:0">Personel ve hizmetler</h2>
       <p class="mut">Her personelin fiyatı ve süresi ayrı girilir. Süre, randevu saatlerinin hesaplanmasında kullanılır.</p>
       ${staffHtml}
@@ -1724,10 +1765,12 @@
       }
       if (!created) { await loadMyShop(true); created = S.my.shop; }
       if (created) await api.upsert('shop_contacts', [{ shop_id: created.id, owner_name: owner, owner_phone: mobile }], 'shop_id').catch(fail);
+      const crewNames = [...new Set(String(d.staff || '').split(/[,;\n]/).map((x) => x.trim()).filter((x) => x.length >= 2).map((x) => x.slice(0, 60)))].slice(0, 12);
+      if (created && crewNames.length) await api.insert('staff', crewNames.map((n) => ({ shop_id: created.id, name: n, title: 'Usta' }))).catch(fail);
       S.disc = null;
       await loadMyShop(true);
       go('#/berber/ayarlar');
-      toast('Dükkanın oluşturuldu ve onaya gönderildi. Bu sırada personel ve hizmetlerini ekle.');
+      toast(crewNames.length ? 'Dükkanın oluşturuldu ve onaya gönderildi. Şimdi fiyat listesinde fiyatlarını yaz.' : 'Dükkanın oluşturuldu ve onaya gönderildi. Şimdi ustalarını ekle, sonra fiyat listesini doldur.');
     },
     async claim(d) {
       const code = String(d.code || '').replace(/\s/g, '');
@@ -1862,6 +1905,45 @@
       await refreshMy();
       toast('Personel kaydedildi.');
     },
+    async 'price-list'(d, form) {
+      const m = S.my;
+      const crewAll = m.staff.filter((st) => st.active);
+      const up = [];
+      const off = [];
+      const bad = [];
+      const num = (raw) => { const x = Math.round(Number(raw)); return x >= 0 && x <= 100000 ? x : null; };
+      form.querySelectorAll('.pl-row[data-i]').forEach((row) => {
+        const i = row.dataset.i;
+        const name = d[`n${i}`];
+        const sel = row.querySelector('select');
+        const durChanged = sel && sel.value !== sel.dataset.orig;
+        const dur = Number(d[`d${i}`]) || 30;
+        const det = row.querySelector('details');
+        const perStaff = det && det.open;
+        crewAll.forEach((st) => {
+          const raw = String((perStaff ? d[`s${i}:${st.id}`] : d[`p${i}`]) ?? '').trim();
+          const ex = m.services.find((v) => v.staff_id === st.id && v.name === name);
+          if (!raw) { if (ex && ex.active) off.push(ex.id); return; }
+          const price = num(raw);
+          if (price == null) { bad.push(name); return; }
+          up.push({ staff_id: st.id, name, price, duration: ex && !durChanged ? ex.duration : dur, active: true });
+        });
+      });
+      const nx = String(d.nx || '').trim();
+      if (nx && String(d.px || '').trim()) {
+        const price = num(d.px);
+        if (nx.length < 2 || price == null) bad.push(nx || 'Başka hizmet');
+        else crewAll.forEach((st) => up.push({ staff_id: st.id, name: nx.slice(0, 40), price, duration: Number(d.dx) || 30, active: true }));
+      }
+      if (bad.length) { toast(`Fiyatı 0 ile 100.000 ₺ arasında yaz: ${[...new Set(bad)].join(', ')}`, true); return; }
+      if (up.length) await api.upsert('services', up, 'staff_id,name');
+      if (off.length) await api.patch('services', `id=in.(${off.join(',')})`, { active: false });
+      S.disc = null;
+      Object.keys(S.shops).forEach((k) => { S.shops[k].at = 0; });
+      await refreshMy();
+      const shown = new Set(up.map((r) => r.name)).size;
+      toast(shown ? `Fiyat listesi kaydedildi. ${shown} hizmet dükkanında görünüyor.` : 'Fiyat listesi kaydedildi. Hiç fiyat yazılmadığı için dükkanında hizmet görünmüyor.', !shown);
+    },
     async svc(d, form) {
       const price = Math.round(Number(d.price));
       const duration = Math.round(Number(d.duration));
@@ -1977,7 +2059,15 @@
       });
     }
   });
-  document.addEventListener('toggle', (ev) => { if (ev.target.id === 'add-box' && S.my) S.my.addOpen = ev.target.open; }, true);
+  document.addEventListener('toggle', (ev) => {
+    const t = ev.target;
+    if (t.id === 'add-box' && S.my) S.my.addOpen = t.open;
+    // "Ustaya göre farklı fiyat" açılınca ortak fiyat ustalara kopyalanır, sadece farklı olanı değiştirirsin
+    if (t.classList && t.classList.contains('pl-staff') && t.open) {
+      const common = t.closest('.pl-row').querySelector('input[name^="p"]');
+      if (common && common.value) t.querySelectorAll('input').forEach((i) => { if (!i.value) i.value = common.value; });
+    }
+  }, true);
   document.addEventListener('input', (ev) => {
     const t = ev.target;
     if (t.id === 'search') { S.search = t.value; clearTimeout(document.searchT); document.searchT = setTimeout(() => patchList('shop-list'), 120); }

@@ -236,3 +236,28 @@ button.svc-line:hover, button.staff-head:hover { background: var(--bg); }
 button.svc-line b::after { content: ' ›'; color: var(--mut); font-weight: 400; }
 .sum { border-left: 4px solid var(--ink); margin-top: 10px; }
 .file-btn { display: inline-flex; align-items: center; cursor: pointer; }
+
+/* Fiyat listesi */
+.pl { display: grid; gap: 0; }
+.pl-row { display: grid; grid-template-columns: minmax(0, 1fr) 104px 88px; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.pl-row:first-child { border-top: 0; }
+.pl-row.on .pl-name { font-weight: 700; }
+.pl-name { margin: 0; font-size: 16px; }
+.pl-in { position: relative; display: block; }
+.pl-in input { padding-right: 26px; margin: 0; }
+.pl-in span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--mut); pointer-events: none; }
+.pl-dur select { margin: 0; padding-left: 8px; padding-right: 4px; }
+.pl-staff { grid-column: 1 / -1; }
+.pl-staff summary { font-size: 14px; color: var(--blue); min-height: 36px; display: flex; align-items: center; cursor: pointer; }
+.pl-srow { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 8px; align-items: center; margin: 6px 0 0 12px; }
+.pl-srow label { margin: 0; }
+.pl-new { grid-template-columns: minmax(0, 1fr) 104px 88px; }
+.pl-row input, .pl-row select { width: 100%; min-width: 0; }
+.pl-new .pl-name { grid-column: 1 / -1; font-weight: 700; }
+.pl-new input { margin: 0; }
+.svc-edit > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--blue); }
+@media (max-width: 380px) { .pl-row, .pl-new { grid-template-columns: minmax(0, 1fr) 92px 80px; gap: 6px; } .pl-srow { grid-template-columns: minmax(0, 1fr) 92px; } .pl-name { font-size: 15px; } }
+/* Çalışma saatleri dar ekranda taşmasın */
+.hr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 104px) minmax(0, 104px); gap: 6px; align-items: center; }
+.hr input[type="time"] { width: 100%; min-width: 0; margin: 0; padding-left: 6px; padding-right: 4px; }
+.hr .chk { margin: 0; }
