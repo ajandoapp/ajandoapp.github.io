@@ -134,7 +134,8 @@ raise exception 'SLOT_TAKEN';
 end;
 return json_build_object('token', ap.token, 'starts_at', ap.starts_at, 'price', ap.price, 'surge', ap.surge);
 end $$;
-create or replace function public.my_extras(p_tokens uuid[])
+drop function if exists public.my_extras(uuid[]);
+create function public.my_extras(p_tokens uuid[])
 returns table (token uuid, shop_slug text, staff_id uuid, service_id uuid, loyalty_target int, loyalty_reward text,
 visits int, google_review_url text)
 language sql stable security definer set search_path = public as $$

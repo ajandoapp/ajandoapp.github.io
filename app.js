@@ -46,6 +46,9 @@
     const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2;
     return 12742 * Math.asin(Math.sqrt(h));
   };
+  const avatar = (st, cls = '') => (st && st.photo
+    ? `<img class="av ${cls}" src="${esc(api.photoUrl(st.photo))}" alt="" loading="lazy">`
+    : `<span class="av ph ${cls}" aria-hidden="true">${esc(((st && st.name) || '?').trim()[0] || '?')}</span>`);
   const CONTACTS = 'contacts' in navigator && typeof navigator.contacts.select === 'function';
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
   const stamps = (n, t) => `<span class="stamps" role="img" aria-label="${t} damgadan ${n} tanesi dolu">${'●'.repeat(n)}${'○'.repeat(Math.max(0, t - n))}</span>`;
@@ -401,13 +404,11 @@
     const thumb = x.photo ? `<img class="thumb" src="${esc(api.photoUrl(x.photo))}" alt="" loading="lazy">` : `<div class="thumb ph" aria-hidden="true">${esc(x.name.trim()[0] || '?')}</div>`;
     const rating = x.review_count ? `<span class="stars">★ ${String(x.rating).replace('.', ',')}</span> (${x.review_count} yorum)` : 'Henüz yorum yok';
     const free = !x.accepting ? '<span class="hot">Şu an online randevu almıyor</span>' : x.next_free ? `İlk boş saat: <b>${esc(nextFreeLabel(x.next_free))}</b>` : 'Önümüzdeki 7 gün dolu';
-    return `<li class="card"><div class="shop-card">${thumb}<div>
-      <div class="row"><h2><a href="#/b/${esc(x.slug)}">${esc(x.name)}</a></h2>${x.fav ? '<span class="badge fav">Favorin</span>' : ''}</div>
+    return `<li class="card shop-li"><a class="shop-card" href="#/b/${esc(x.slug)}">${thumb}<div>
+      <div class="row"><h2>${esc(x.name)}</h2>${x.fav ? '<span class="badge fav">Favorin</span>' : ''}</div>
       <p class="mut">${esc(x.district || x.address || '')}${x.km != null ? `, ${fmtKm(x.km)}` : ''}</p>
-      <p class="mut">${rating}</p><p>${free}</p></div></div>
+      <p class="mut">${rating}</p><p>${free}</p></div><span class="go" aria-hidden="true">›</span></a>
       <div class="acts">
-        ${x.accepting ? `<a class="sm pri" href="#/b/${esc(x.slug)}/randevu">Randevu al</a>` : ''}
-        <a class="sm" href="#/b/${esc(x.slug)}">Dükkanı gör</a>
         <button class="sm fav-btn" aria-pressed="${x.fav}" data-act="fav" data-v="${esc(x.id)}" aria-label="${esc(x.name)} favorilere ${x.fav ? 'eklendi' : 'ekle'}">${x.fav ? '♥ Favori' : '♡ Favori'}</button>
       </div></li>`;
   }
@@ -425,7 +426,8 @@
     if (!rows || !rows.length) throw new AppError('SHOP_NOT_FOUND');
     const shop = rows[0];
     const [staff, services, reviews] = await Promise.all([
-      api.get('staff', `shop_id=eq.${shop.id}&active=eq.true&select=id,name,title&order=created_at`),
+      api.get('staff', `shop_id=eq.${shop.id}&active=eq.true&select=id,name,title,photo&order=created_at`)
+        .catch((e) => { if (e.code === 'SETUP_MISSING') return api.get('staff', `shop_id=eq.${shop.id}&active=eq.true&select=id,name,title&order=created_at`); throw e; }),
       api.get('services', `shop_id=eq.${shop.id}&active=eq.true&select=id,staff_id,name,price,duration&order=price`),
       api.get('reviews', `shop_id=eq.${shop.id}&select=id,author,rating,body,reply,created_at&order=created_at.desc&limit=50`),
     ]);
@@ -444,13 +446,19 @@
     const fav = isFav(s.id);
     const avg = ratingOf(reviews);
     const pics = (s.photos || []).map((p, i) => `<img src="${esc(api.photoUrl(p))}" alt="${esc(s.name)} fotoğrafı ${i + 1}" loading="lazy">`).join('');
+    const ok = s.accepting;
     const menu = staff.map((st) => {
       const sv = services.filter((v) => v.staff_id === st.id);
       if (!sv.length) return '';
-      return `<div class="appt"><h3>${esc(st.name)} <span class="mut">${esc(st.title)}</span></h3>
-        <ul class="plain">${sv.map((v) => `<li class="row"><span>${esc(v.name)} <span class="mut">${v.duration} dk</span></span><b>${TL(v.price)}</b></li>`).join('')}</ul></div>`;
+      const head = `${avatar(st, 'lg')}<span class="who"><b>${esc(st.name)}</b><span class="mut">${esc(st.title)}</span></span>`;
+      return `<section class="card staff-card">
+        ${ok ? `<button class="staff-head" data-act="book-from" data-v="${st.id}|" aria-label="${esc(st.name)} ile randevu al">${head}<span class="go">Randevu al ›</span></button>` : `<div class="staff-head">${head}</div>`}
+        <ul class="plain">${sv.map((v) => (ok
+          ? `<li><button class="svc-line" data-act="book-from" data-v="${st.id}|${v.id}" aria-label="${esc(st.name)}, ${esc(v.name)}, ${v.duration} dakika, ${TL(v.price)}: randevu al"><span>${esc(v.name)} <small class="mut">${v.duration} dk</small></span><b>${TL(v.price)}</b></button></li>`
+          : `<li class="svc-line"><span>${esc(v.name)} <small class="mut">${v.duration} dk</small></span><b>${TL(v.price)}</b></li>`)).join('')}</ul></section>`;
     }).join('');
     return `<a class="back" href="#/">‹ Berberler</a>
+    ${pics ? `<div class="pics hero">${pics}</div>` : ''}
     <h1>${esc(s.name)}</h1>
     <p class="mut">${esc([s.address, s.district, s.city].filter(Boolean).join(', '))}</p>
     <p>${avg ? `<span class="stars">★ ${avg}</span> (${reviews.length} yorum)` : '<span class="mut">Henüz yorum yok</span>'}</p>
@@ -461,9 +469,9 @@
       ${s.instagram ? `<a class="sm" href="${esc(igLink(s.instagram))}" target="_blank" rel="noopener">Instagram</a>` : ''}
     </div>
     ${s.loyalty_target > 0 ? `<p class="card loyal"><b>Sadakat kartı:</b> her ${s.loyalty_target}. ziyaretinde ${esc(s.loyalty_reward || 'hediye')}. Damgaların Randevularım ekranında birikir.</p>` : ''}
-    ${s.accepting && menu ? `<a class="btn" href="#/b/${esc(s.slug)}/randevu">Randevu al</a>` : `<p class="card hot">${s.accepting ? 'Bu dükkan henüz hizmet eklemedi.' : 'Dükkan şu an online randevu almıyor.'}</p>`}
-    ${pics ? `<h2>Fotoğraflar</h2><div class="pics">${pics}</div>` : ''}
-    ${menu ? `<h2>Hizmetler ve fiyatlar</h2><div class="card">${menu}</div>` : ''}
+    ${ok && menu ? '' : `<p class="card hot">${ok ? 'Bu dükkan henüz hizmet eklemedi.' : 'Dükkan şu an online randevu almıyor.'}</p>`}
+    ${menu ? `<h2>Ustalar ve fiyatlar</h2>${ok ? '<p class="hint">Ustaya ya da bir hizmete dokun, randevuya geç. Sonra birden fazla hizmet de seçebilirsin.</p>' : ''}${menu}` : ''}
+    ${ok && menu ? `<a class="btn" href="#/b/${esc(s.slug)}/randevu">Randevu al</a>` : ''}
     <h2>Yorumlar</h2><div class="card">${reviewsHtml(reviews)}</div>`;
   }
 
@@ -472,15 +480,17 @@
   // ===================================================================
   function resetBooking(slug) {
     if (S.bk.hold) releaseHold();
-    S.bk = { slug, staff: null, svc: null, day: 0, autoDay: true, slots: null, slotsKey: '', slot: null, hold: null, done: null, busy: false };
+    S.bk = { slug, staff: null, svcs: [], day: 0, autoDay: true, slots: null, slotsKey: '', slot: null, hold: null, done: null, busy: false };
   }
   const bkDays = () => Array.from({ length: 14 }, (_, i) => addDays(today(), i));
   async function loadSlots() {
     const b = S.bk;
     const { shop } = S.shops[b.slug];
-    const key = `${b.staff}|${b.svc}|${b.day}`;
-    if (!b.staff || !b.svc) { b.slots = null; return; }
-    b.slots = await api.rpc('get_slots', { p_shop: shop.id, p_staff: b.staff, p_service: b.svc, p_day: bkDays()[b.day] });
+    const key = `${b.staff}|${b.svcs.join(',')}|${b.day}`;
+    if (!b.staff || !b.svcs.length) { b.slots = null; return; }
+    b.slots = b.svcs.length === 1
+      ? await api.rpc('get_slots', { p_shop: shop.id, p_staff: b.staff, p_service: b.svcs[0], p_day: bkDays()[b.day] })
+      : await api.rpc('get_slots_multi', { p_shop: shop.id, p_staff: b.staff, p_services: b.svcs, p_day: bkDays()[b.day] });
     b.slotsKey = key;
   }
   // Müşteri gün seçmediyse, boş saati olan ilk güne kendiliğinden geç
@@ -500,6 +510,11 @@
     b.day = start;
     await loadSlots();
   }
+  // Seçilen hizmetlerin toplamı (seçim sırasıyla)
+  function picked(services) {
+    const list = S.bk.svcs.map((id) => services.find((v) => v.id === id)).filter(Boolean);
+    return { list, name: list.map((v) => v.name).join(' + '), mins: list.reduce((x, v) => x + v.duration, 0), price: list.reduce((x, v) => x + v.price, 0) };
+  }
   function releaseHold() {
     const h = S.bk.hold;
     S.bk.hold = null;
@@ -514,16 +529,19 @@
     const bookable = staff.filter((st) => services.some((v) => v.staff_id === st.id));
     let h = `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>Randevu al</h1>
       <h2 id="h-staff">Kimden almak istersin?</h2><div class="picks" role="group" aria-labelledby="h-staff">${bookable.map((st) =>
-        `<button class="card pick" aria-pressed="${b.staff === st.id}" data-act="pick-staff" data-v="${st.id}"><b>${esc(st.name)}</b><span class="mut">${esc(st.title)}</span></button>`).join('')}</div>`;
+        `<button class="card pick" aria-pressed="${b.staff === st.id}" data-act="pick-staff" data-v="${st.id}">${avatar(st)}<b>${esc(st.name)}</b><span class="mut">${esc(st.title)}</span></button>`).join('')}</div>`;
     if (!bookable.length) return `${h}<p class="card">Bu dükkan henüz hizmet eklemedi.</p>`;
     if (b.staff) {
       const sv = services.filter((v) => v.staff_id === b.staff);
-      h += `<h2 id="h-svc">Hizmet</h2><div class="chips" role="group" aria-labelledby="h-svc">${sv.map((v) =>
-        `<button class="chip" aria-pressed="${b.svc === v.id}" data-act="pick-svc" data-v="${v.id}">${esc(v.name)}<small>${TL(v.price)}, ${v.duration} dk</small></button>`).join('')}</div>`;
+      const pk = picked(services);
+      h += `<h2 id="h-svc">Hizmetler</h2><p class="hint" id="svc-hint">Birden fazla seçebilirsin (örneğin saç, sakal ve cilt bakımı).</p>
+        <div class="chips" role="group" aria-labelledby="h-svc" aria-describedby="svc-hint">${sv.map((v) =>
+        `<button class="chip" aria-pressed="${b.svcs.includes(v.id)}" data-act="pick-svc" data-v="${v.id}">${b.svcs.includes(v.id) ? '<span aria-hidden="true">✓ </span>' : ''}${esc(v.name)}<small>${TL(v.price)}, ${v.duration} dk</small></button>`).join('')}</div>
+        ${pk.list.length > 1 ? `<p class="card sum" role="status"><b>${esc(pk.name)}</b><br>Toplam ${pk.mins} dk, ${TL(pk.price)}</p>` : ''}`;
     }
-    if (b.svc) {
+    if (b.svcs.length) {
       const days = bkDays();
-      const svc = services.find((v) => v.id === b.svc);
+      const svc = { price: picked(services).price };
       h += `<h2 id="h-day">Gün</h2><div class="chips days" role="group" aria-labelledby="h-day">${days.map((d, i) => {
         const closed = !(s.hours && Array.isArray(s.hours[String(dowOf(d))]));
         return `<button class="chip" aria-pressed="${b.day === i}" data-act="pick-day" data-v="${i}" ${closed ? 'disabled' : ''} aria-label="${esc(longDay(d))}${closed ? ', kapalı' : ''}">${esc(i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : dLabel(d, { weekday: 'short' }))}<small>${closed ? 'Kapalı' : esc(dLabel(d, { day: 'numeric', month: 'short' }))}</small></button>`;
@@ -544,14 +562,14 @@
   function holdHtml(s, staff, services) {
     const b = S.bk;
     const st = staff.find((x) => x.id === b.staff);
-    const sv = services.find((x) => x.id === b.svc);
+    const pk = picked(services);
     const me = store.get('rv_me', { name: '', phone: '' });
     return `<section class="card hold" aria-labelledby="h-hold">
       <h2 id="h-hold" tabindex="-1" style="margin-top:0">Saat senin için tutuluyor</h2>
       <p class="timer" role="timer" aria-live="off">Kalan süre: <span id="hold-left">5:00</span></p>
       <div class="bar" aria-hidden="true"><i id="hold-bar"></i></div>
       <p><b>${esc(relDay(dateOf(b.hold.at)))}, ${esc(hm(b.hold.at))}</b></p>
-      <p>${esc(st ? st.name : '')}, ${esc(sv ? sv.name : '')} (${sv ? sv.duration : ''} dk)</p>
+      <p>${esc(st ? st.name : '')}, ${esc(pk.name)} (${pk.mins} dk)</p>
       <p class="total">${TL(b.hold.price)}</p>${b.hold.surge ? `<p class="hot">Yoğun gün farkı dahil (normalde ${TL(b.hold.base)})</p>` : ''}
       <form data-form="confirm" novalidate>
         <label for="c-name">Adın ve soyadın</label>
@@ -1181,11 +1199,15 @@
     const staffHtml = m.staff.map((st) => {
       const sv = m.services.filter((v) => v.staff_id === st.id);
       return `<article class="svc-row"><form data-form="staff" novalidate><input type="hidden" name="id" value="${st.id}">
-        <div class="row"><h3>${esc(st.name)}</h3><span class="badge">${st.active ? 'Çalışıyor' : 'Pasif'}</span></div>
+        <div class="row"><span class="staff-head">${avatar(st, 'lg')}<h3 style="margin:0">${esc(st.name)}</h3></span><span class="badge">${st.active ? 'Çalışıyor' : 'Pasif'}</span></div>
         <div class="two"><div><label for="sn-${st.id}">Ad</label><input id="sn-${st.id}" name="name" required minlength="2" maxlength="60" value="${esc(st.name)}"></div>
         <div><label for="sc-${st.id}">Prim (%)</label><input id="sc-${st.id}" name="commission" type="number" inputmode="numeric" min="0" max="100" value="${st.commission}"></div></div>
         <label for="stt-${st.id}">Unvan</label><input id="stt-${st.id}" name="title" maxlength="30" value="${esc(st.title)}">
         <div class="acts"><button class="sm pri">Kaydet</button><button type="button" class="sm" data-act="staff-active" data-v="${st.id}">${st.active ? 'Pasif yap' : 'Aktif yap'}</button></div></form>
+        <div class="svc-row"><label for="sp-${st.id}" class="sm file-btn">${st.photo ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}</label>
+          <input id="sp-${st.id}" class="sr-only staff-photo" type="file" accept="image/*" data-staff="${st.id}">
+          ${st.photo ? `<button class="sm" data-act="staff-photo-del" data-v="${st.id}" data-two="1">Fotoğrafı kaldır</button>` : ''}
+          <p class="hint">Müşteriler ustayı fotoğrafıyla görür. Yüz net, ışıklı bir fotoğraf seç.</p></div>
         ${staffAccountHtml(st)}
         ${sv.map((v) => `<form data-form="svc" class="svc-row" novalidate><input type="hidden" name="id" value="${v.id}"><input type="hidden" name="staff" value="${st.id}">
           <p><b>${esc(v.name)}</b></p><div class="two">
@@ -1326,12 +1348,12 @@
       }
       const { staff, services } = S.shops[r.slug];
       // "Aynısını tekrar al": usta ya da hizmet artık yoksa seçimi sıfırla
-      if (S.bk.staff && !staff.some((st) => st.id === S.bk.staff && st.active !== false)) { S.bk.staff = null; S.bk.svc = null; }
-      if (S.bk.svc && !services.some((v) => v.id === S.bk.svc && v.staff_id === S.bk.staff)) S.bk.svc = null;
+      if (S.bk.staff && !staff.some((st) => st.id === S.bk.staff && st.active !== false)) { S.bk.staff = null; S.bk.svcs = []; }
+      S.bk.svcs = (S.bk.svcs || []).filter((id) => services.some((v) => v.id === id && v.staff_id === S.bk.staff));
       const bookable = staff.filter((st) => services.some((v) => v.staff_id === st.id));
       if (!S.bk.staff && bookable.length === 1) S.bk.staff = bookable[0].id;
-      if (S.bk.staff && !S.bk.svc) { const sv = services.filter((v) => v.staff_id === S.bk.staff); if (sv.length === 1) S.bk.svc = sv[0].id; }
-      if (S.bk.svc && !S.bk.done && (force || S.bk.slots == null || S.bk.slotsKey !== `${S.bk.staff}|${S.bk.svc}|${S.bk.day}`)) await loadSlotsAuto();
+      if (S.bk.staff && !S.bk.svcs.length) { const sv = services.filter((v) => v.staff_id === S.bk.staff); if (sv.length === 1) S.bk.svcs = [sv[0].id]; }
+      if (S.bk.svcs.length && !S.bk.done && (force || S.bk.slots == null || S.bk.slotsKey !== `${S.bk.staff}|${S.bk.svcs.join(',')}|${S.bk.day}`)) await loadSlotsAuto();
       return bookHtml(r);
     },
     async mine() { await loadMine(); return mineHtml(); },
@@ -1441,15 +1463,36 @@
       try { const c = await geo(); S.loc = { name: 'Konumum', c }; store.set('rv_loc', S.loc); S.sort = 'near'; redraw(); toast('Konumun alındı. En yakın dükkanlar üstte.'); }
       catch { toast('Konum alınamadı. Konum iznini aç ya da listeden semt seç.', true); }
     }),
-    'pick-staff': (btn) => { const b = S.bk; if (b.hold) releaseHold(); b.staff = btn.dataset.v; b.svc = null; b.slots = null; const sv = S.shops[b.slug].services.filter((v) => v.staff_id === b.staff); if (sv.length === 1) { b.svc = sv[0].id; slotsThenDraw(); } else redraw(); },
-    'pick-svc': (btn) => { const b = S.bk; if (b.hold) releaseHold(); b.svc = btn.dataset.v; slotsThenDraw(); },
+    'pick-staff': (btn) => { const b = S.bk; if (b.hold) releaseHold(); b.staff = btn.dataset.v; b.svcs = []; b.slots = null; const sv = S.shops[b.slug].services.filter((v) => v.staff_id === b.staff); if (sv.length === 1) { b.svcs = [sv[0].id]; slotsThenDraw(); } else redraw(); },
+    'pick-svc': (btn) => {
+      const b = S.bk;
+      if (b.hold) releaseHold();
+      const id = btn.dataset.v;
+      if (b.svcs.includes(id)) b.svcs = b.svcs.filter((x) => x !== id);
+      else if (b.svcs.length >= 5) { toast('Bir randevuda en fazla 5 hizmet seçebilirsin.', true); return; }
+      else b.svcs = [...b.svcs, id];
+      if (b.svcs.length) slotsThenDraw(); else { b.slots = null; redraw(); }
+      const again = $(`[data-act="pick-svc"][data-v="${id}"]`);
+      if (again) again.focus({ preventScroll: true });
+    },
+    'book-from': (btn) => {
+      const [staffId, svcId] = btn.dataset.v.split('|');
+      const slug = S.route.slug;
+      resetBooking(slug);
+      const hrs = S.shops[slug].shop.hours || {};
+      const open = bkDays().findIndex((d) => Array.isArray(hrs[String(dowOf(d))]));
+      Object.assign(S.bk, { day: open < 0 ? 0 : open, staff: staffId, svcs: svcId ? [svcId] : [] });
+      go(`#/b/${slug}/randevu`);
+    },
     'pick-day': (btn) => { const b = S.bk; if (b.hold) releaseHold(); b.day = Number(btn.dataset.v); b.autoDay = false; slotsThenDraw(); },
     'pick-slot': (btn) => busy(btn, async () => {
       const b = S.bk;
       if (b.hold) releaseHold();
       const { shop } = S.shops[b.slug];
       try {
-        const h = await api.rpc('create_hold', { p_shop: shop.id, p_staff: b.staff, p_service: b.svc, p_starts_at: btn.dataset.v });
+        const h = b.svcs.length === 1
+          ? await api.rpc('create_hold', { p_shop: shop.id, p_staff: b.staff, p_service: b.svcs[0], p_starts_at: btn.dataset.v })
+          : await api.rpc('create_hold_multi', { p_shop: shop.id, p_staff: b.staff, p_services: b.svcs, p_starts_at: btn.dataset.v });
         b.slot = btn.dataset.v;
         b.hold = { id: h.hold_id, at: btn.dataset.v, exp: Date.now() + 300000, price: h.price, base: h.base_price, surge: h.surge };
         redraw();
@@ -1465,7 +1508,7 @@
       const x = (S.extras || {})[btn.dataset.v];
       if (!x) return;
       resetBooking(x.shop_slug);
-      Object.assign(S.bk, { staff: x.staff_id, svc: x.service_id });
+      Object.assign(S.bk, { staff: x.staff_id, svcs: x.service_ids && x.service_ids.length ? x.service_ids : [x.service_id] });
       go(`#/b/${x.shop_slug}/randevu`);
     },
     'g-dismiss': () => { S.gAsk = null; redraw(); },
@@ -1571,6 +1614,17 @@
         toast('Fotoğraf kaldırıldı.');
       });
     },
+    'staff-photo-del': (btn) => {
+      if (!twoStep(btn)) return;
+      busy(btn, async () => {
+        const st = S.my.staff.find((x) => x.id === btn.dataset.v);
+        if (st.photo) await api.removeFiles([st.photo]).catch(() => {});
+        await api.patch('staff', `id=eq.${st.id}`, { photo: '' });
+        Object.keys(S.shops).forEach((k) => { S.shops[k].at = 0; });
+        await refreshMy();
+        toast(`${st.name} fotoğrafı kaldırıldı.`);
+      });
+    },
     'staff-active': (btn) => busy(btn, async () => {
       const st = S.my.staff.find((x) => x.id === btn.dataset.v);
       await api.patch('staff', `id=eq.${st.id}`, { active: !st.active });
@@ -1597,8 +1651,8 @@
       if (d.remember) store.set('rv_me', { name: d.name.trim(), phone }); else store.del('rv_me');
       store.set('rv_tokens', [{ token: res.token, slug: shop.slug, at: res.starts_at }, ...tokens()].slice(0, 50));
       const st = staff.find((x) => x.id === b.staff);
-      const sv = services.find((x) => x.id === b.svc);
-      b.done = { at: res.starts_at, price: res.price, surge: res.surge, staff: st ? st.name : '', svc: sv ? sv.name : '', mins: sv ? sv.duration : 30 };
+      const pk = picked(services);
+      b.done = { at: res.starts_at, price: res.price, surge: res.surge, staff: st ? st.name : '', svc: pk.name, mins: pk.mins || 30 };
       b.hold = null; b.slot = null; b.slots = null;
       S.disc = null;
       clearInterval(tickHold.t);
@@ -1612,7 +1666,7 @@
       const phone = normPhone(d.phone);
       if (String(d.name || '').trim().length < 2) throw new AppError('NAME_INVALID');
       if (!phone) throw new AppError('PHONE_INVALID');
-      await api.rpc('join_waitlist', { p_shop: S.shops[b.slug].shop.id, p_staff: b.staff, p_service: b.svc, p_day: bkDays()[b.day], p_name: d.name.trim(), p_phone: phone });
+      await api.rpc('join_waitlist', { p_shop: S.shops[b.slug].shop.id, p_staff: b.staff, p_service: b.svcs[0], p_day: bkDays()[b.day], p_name: d.name.trim(), p_phone: phone });
       store.set('rv_me', { name: d.name.trim(), phone });
       toast('Bekleme listesine eklendin. Saat boşalırsa dükkan sana haber verebilir.');
     },
@@ -1891,6 +1945,20 @@
   document.addEventListener('change', (ev) => {
     const t = ev.target;
     if (t.id === 'loc') { S.loc = { name: t.value, c: PLACES[t.value] || (S.loc && S.loc.c) }; store.set('rv_loc', S.loc); redraw(); }
+    else if (t.classList.contains('staff-photo') && t.files && t.files[0]) {
+      const st = S.my.staff.find((x) => x.id === t.dataset.staff);
+      busy(t, async () => {
+        toast('Fotoğraf yükleniyor…');
+        const blob = await resize(t.files[0]);
+        const path = `${S.my.shop.id}/staff-${st.id}-${Date.now()}.jpg`;
+        await api.upload(path, blob);
+        await api.patch('staff', `id=eq.${st.id}`, { photo: path });
+        if (st.photo) api.removeFiles([st.photo]).catch(() => {});
+        Object.keys(S.shops).forEach((k) => { S.shops[k].at = 0; });
+        await refreshMy();
+        toast(`${st.name} fotoğrafı eklendi.`);
+      });
+    }
     else if (t.id === 'photo-in' && t.files && t.files.length) {
       const files = Array.from(t.files).slice(0, Math.max(0, 8 - (S.my.shop.photos || []).length));
       busy(t, async () => {

@@ -214,7 +214,8 @@ raise exception 'SLOT_TAKEN';
 end;
 return json_build_object('token', ap.token, 'starts_at', ap.starts_at, 'price', ap.price, 'surge', ap.surge);
 end $$;
-create or replace function public.my_extras(p_tokens uuid[])
+drop function if exists public.my_extras(uuid[]);
+create function public.my_extras(p_tokens uuid[])
 returns table (token uuid, shop_slug text, staff_id uuid, service_id uuid, loyalty_target int, loyalty_reward text,
 visits int, google_review_url text)
 language sql stable security definer set search_path = public as $$
@@ -231,6 +232,132 @@ grant execute on function public.my_staff_ids(), public.is_staff_member(uuid) to
 grant execute on function public.my_extras(uuid[]) to anon, authenticated;
 notify pgrst, 'reload schema';
 select 'Bölüm 5 tamam: sadakat, paket, tekrarlayan randevu ve usta hesapları hazır' as sonuc;
+alter table public.staff add column if not exists photo text not null default '';
+alter table public.holds add column if not exists service_ids uuid[];
+alter table public.appointments add column if not exists service_ids uuid[];
+create or replace function public.services_total(p_staff uuid, p_services uuid[], out t_dur int, out t_price int, out t_name text, out t_ok boolean)
+language sql stable security definer set search_path = public as $$
+select coalesce(sum(sv.duration), 0)::int, coalesce(sum(sv.price), 0)::int,
+string_agg(sv.name, ' + ' order by array_position(p_services, sv.id)),
+count(*) = cardinality(p_services) and cardinality(p_services) between 1 and 5
+and cardinality(p_services) = (select count(distinct x) from unnest(p_services) x)
+from services sv where sv.id = any (p_services) and sv.staff_id = p_staff and sv.active
+$$;
+create or replace function public.get_slots_multi(p_shop uuid, p_staff uuid, p_services uuid[], p_day date)
+returns table (slot_at timestamptz, slot_label text, slot_price int, slot_surge boolean)
+language plpgsql stable security definer set search_path = public as $$
+declare
+s shops; tot record; h jsonb; t timestamptz; t_close timestamptz;
+dur interval; step interval; q record;
+today date := (now() at time zone 'Europe/Istanbul')::date;
+min_start timestamptz := now() + interval '15 minutes';
+begin
+select * into s from shops where id = p_shop and is_active and accepting;
+if not found then return; end if;
+if not exists (select 1 from staff where id = p_staff and shop_id = p_shop and active) then return; end if;
+select * into tot from public.services_total(p_staff, p_services);
+if not tot.t_ok then return; end if;
+if p_day < today or p_day > today + 60 then return; end if;
+h := s.hours -> (extract(dow from p_day)::int)::text;
+if h is null or jsonb_typeof(h) <> 'array' then return; end if;
+t       := (p_day + (h->>0)::time) at time zone 'Europe/Istanbul';
+t_close := (p_day + (h->>1)::time) at time zone 'Europe/Istanbul';
+dur  := make_interval(mins => tot.t_dur);
+step := make_interval(mins => s.slot_minutes);
+select * into q from quote_price(s, tot.t_price, p_day);
+while t + dur <= t_close loop
+if t >= min_start
+and not exists (select 1 from appointments a
+where a.staff_id = p_staff and a.status in ('confirmed','completed') and a.source <> 'walkin'
+and a.starts_at < t + dur and a.ends_at > t)
+and not exists (select 1 from holds x
+where x.staff_id = p_staff and x.expires_at > now()
+and x.starts_at < t + dur and x.ends_at > t) then
+slot_at := t;
+slot_label := to_char(t at time zone 'Europe/Istanbul', 'HH24:MI');
+slot_price := q.q_price;
+slot_surge := q.q_surge;
+return next;
+end if;
+t := t + step;
+end loop;
+end $$;
+create or replace function public.create_hold_multi(p_shop uuid, p_staff uuid, p_services uuid[], p_starts_at timestamptz)
+returns json language plpgsql volatile security definer set search_path = public as $$
+declare
+d date := (p_starts_at at time zone 'Europe/Istanbul')::date;
+sl record; tot record; hid uuid; exp timestamptz := now() + interval '5 minutes';
+begin
+delete from holds where expires_at <= now();
+select * into sl from get_slots_multi(p_shop, p_staff, p_services, d) g where g.slot_at = p_starts_at;
+if not found then raise exception 'SLOT_TAKEN'; end if;
+select * into tot from public.services_total(p_staff, p_services);
+begin
+insert into holds (shop_id, staff_id, service_id, service_ids, starts_at, ends_at, base_price, price, surge, expires_at)
+values (p_shop, p_staff, p_services[1], p_services, p_starts_at, p_starts_at + make_interval(mins => tot.t_dur),
+tot.t_price, sl.slot_price, sl.slot_surge, exp)
+returning holds.id into hid;
+exception when exclusion_violation then
+raise exception 'SLOT_TAKEN';
+end;
+return json_build_object('hold_id', hid, 'expires_at', exp, 'price', sl.slot_price,
+'base_price', tot.t_price, 'surge', sl.slot_surge, 'minutes', tot.t_dur, 'name', tot.t_name);
+end $$;
+create or replace function public.confirm_booking(p_hold uuid, p_name text, p_phone text)
+returns json language plpgsql volatile security definer set search_path = public as $$
+declare
+h holds; v services; ap appointments; lim int; sname text;
+nm text := btrim(coalesce(p_name, ''));
+ph text := public.norm_phone(p_phone);
+begin
+if char_length(nm) < 2 or char_length(nm) > 60 then raise exception 'NAME_INVALID'; end if;
+if ph is null then raise exception 'PHONE_INVALID'; end if;
+select * into h from holds where id = p_hold and expires_at > now() for update;
+if not found then raise exception 'HOLD_EXPIRED'; end if;
+if (select count(*) from appointments
+where shop_id = h.shop_id and customer_phone = ph and status = 'confirmed' and starts_at > now()) >= 3 then
+raise exception 'TOO_MANY';
+end if;
+select noshow_limit into lim from shops where id = h.shop_id;
+if coalesce(lim, 0) > 0 and (select count(*) from appointments
+where shop_id = h.shop_id and customer_phone = ph and status = 'no_show' and starts_at > now() - interval '180 days') >= lim then
+raise exception 'NOSHOW_BLOCKED';
+end if;
+select * into v from services where id = h.service_id;
+sname := v.name;
+if h.service_ids is not null and cardinality(h.service_ids) > 1 then
+select string_agg(sv.name, ' + ' order by array_position(h.service_ids, sv.id)) into sname
+from services sv where sv.id = any (h.service_ids);
+end if;
+delete from holds where id = h.id;
+begin
+insert into appointments (shop_id, staff_id, service_id, service_ids, service_name, customer_name, customer_phone,
+starts_at, ends_at, base_price, price, surge, status, source)
+values (h.shop_id, h.staff_id, h.service_id, h.service_ids, left(sname, 120), nm, ph,
+h.starts_at, h.ends_at, h.base_price, h.price, h.surge, 'confirmed', 'web')
+returning * into ap;
+exception when exclusion_violation then
+raise exception 'SLOT_TAKEN';
+end;
+return json_build_object('token', ap.token, 'starts_at', ap.starts_at, 'price', ap.price, 'surge', ap.surge);
+end $$;
+drop function if exists public.my_extras(uuid[]);
+create function public.my_extras(p_tokens uuid[])
+returns table (token uuid, shop_slug text, staff_id uuid, service_id uuid, loyalty_target int, loyalty_reward text,
+visits int, google_review_url text, service_ids uuid[])
+language sql stable security definer set search_path = public as $$
+select a.token, s.slug, a.staff_id, a.service_id, s.loyalty_target, s.loyalty_reward,
+(select count(*) from appointments x where x.shop_id = a.shop_id and a.customer_phone <> ''
+and x.customer_phone = a.customer_phone and x.status = 'completed' and x.kind = 'appointment')::int,
+s.google_review_url, a.service_ids
+from appointments a join shops s on s.id = a.shop_id
+where a.token = any (p_tokens[1:50])
+$$;
+revoke execute on function public.services_total(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function public.get_slots_multi(uuid, uuid, uuid[], date), public.create_hold_multi(uuid, uuid, uuid[], timestamptz),
+public.my_extras(uuid[]) to anon, authenticated;
+notify pgrst, 'reload schema';
+select 'Bölüm 6 tamam: çoklu hizmet ve usta fotoğrafı hazır' as sonuc;
 insert into auth.users (id, instance_id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)
 select ('de000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo' || lpad(n::text, 2, '0') || '@bikoltuk.invalid', '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(), '', '', '', ''
 from generate_series(1, 20) n

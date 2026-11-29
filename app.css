@@ -208,3 +208,31 @@ details > summary { cursor: pointer; font-weight: 700; min-height: 44px; display
 .bar span { width: 100%; background: var(--blue); border-radius: 4px 4px 0 0; min-height: 2px; }
 .bar small { font-size: 11px; color: var(--mut); font-variant-numeric: tabular-nums; }
 .acts button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+
+/* Usta fotoğrafı, dükkan sayfası, çoklu hizmet */
+.av { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; background: var(--line); }
+.av.lg { width: 56px; height: 56px; }
+.av.ph { display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: #fff; background: var(--blue); }
+.av.lg.ph { font-size: 24px; }
+.pick { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pick .av { margin-right: 2px; }
+.pick b { flex: 1 1 auto; }
+.pick .mut { flex-basis: 100%; padding-left: 52px; margin-top: -6px; }
+.shop-card { color: inherit; text-decoration: none; grid-template-columns: 76px 1fr 16px; }
+.shop-card h2 { color: var(--ink); text-decoration: underline; text-decoration-color: transparent; }
+.shop-card:hover h2, .shop-card:focus-visible h2 { text-decoration-color: currentColor; }
+.shop-card .go { align-self: center; font-size: 26px; color: var(--mut); }
+.pics.hero { margin: 4px 0 12px; }
+.pics.hero img { width: 86%; max-width: 520px; height: 210px; }
+.staff-card { padding: 0; overflow: hidden; }
+.staff-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: none; font: inherit; color: inherit; text-align: left; }
+button.staff-head { cursor: pointer; border-bottom: 1px solid var(--line); min-height: 64px; }
+.staff-head .who { display: flex; flex-direction: column; flex: 1; }
+.staff-head .go { font-weight: 700; color: var(--blue); white-space: nowrap; }
+.svc-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 16px; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: left; }
+.staff-card li:first-child .svc-line { border-top: 0; }
+button.svc-line { cursor: pointer; }
+button.svc-line:hover, button.staff-head:hover { background: var(--bg); }
+button.svc-line b::after { content: ' ›'; color: var(--mut); font-weight: 400; }
+.sum { border-left: 4px solid var(--ink); margin-top: 10px; }
+.file-btn { display: inline-flex; align-items: center; cursor: pointer; }
