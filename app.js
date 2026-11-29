@@ -1237,6 +1237,7 @@
       <p class="mut">En fazla 8 fotoğraf. Dükkanın içi, koltuklar ve yaptığın kesimler iyi sonuç verir.</p>
       <div class="pics">${(s.photos || []).map((p, i) => `<div class="pic-edit"><img src="${esc(api.photoUrl(p))}" alt="Dükkan fotoğrafı ${i + 1}" loading="lazy"><button class="sm" data-act="photo-del" data-v="${esc(p)}" data-two="1">Kaldır</button></div>`).join('')}</div>
       ${(s.photos || []).length < 8 ? '<label for="photo-in">Fotoğraf ekle</label><input id="photo-in" type="file" accept="image/jpeg,image/png,image/webp" multiple>' : ''}</section>
+    <datalist id="svc-names"><option value="Saç"><option value="Sakal"><option value="Saç + sakal"><option value="Çocuk tıraşı (12 yaş altı)"><option value="Yıkama + fön"><option value="Cilt bakımı"><option value="Kaş alma"><option value="Ağda"><option value="Damat tıraşı"></datalist>
 
     <section class="card" id="s-staff"><h2 style="margin-top:0">Personel ve hizmetler</h2>
       <p class="mut">Her personelin fiyatı ve süresi ayrı girilir. Süre, randevu saatlerinin hesaplanmasında kullanılır.</p>
