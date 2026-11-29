@@ -4,7 +4,10 @@
   // Temel yardımcılar
   // ===================================================================
   const CFG = window.RANDEVU_CONFIG || {};
-  const APP = CFG.appName || 'Bi Koltuk';
+  // Aynı koddan iki uygulama: müşteri (site kökü) ve işletme (/isletme/)
+  const BIZ = document.documentElement.dataset.app === 'isletme';
+  const APP = BIZ ? 'Bi Koltuk İşletme' : (CFG.appName || 'Bi Koltuk');
+  const ROOT = BIZ ? '../' : '';
   const TZ = 'Europe/Istanbul';
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -30,7 +33,10 @@
     del(k) { try { localStorage.removeItem(k); } catch { /* yok say */ } },
   };
   const siteUrl = () => location.origin + location.pathname;
-  const shopLink = (slug) => `${siteUrl()}#/b/${slug}`;
+  // Müşterinin açacağı adres (site kökü) ve berberlerin uygulaması
+  const custUrl = () => location.origin + location.pathname.replace(/isletme\/(index\.html)?$/, '').replace(/index\.html$/, '');
+  const bizUrl = () => `${custUrl()}isletme/`;
+  const shopLink = (slug) => `${custUrl()}#/b/${slug}`;
   const waLink = (phone, text) => `https://wa.me/${phone ? `90${phone}` : ''}?text=${encodeURIComponent(text)}`;
   const mapsLink = (s) => (s.lat != null && s.lng != null
     ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`
@@ -325,13 +331,30 @@
     if (p[0] === 'b' && p[1]) return p[2] === 'randevu' ? { name: 'book', slug: p[1] } : { name: 'shop', slug: p[1] };
     if (p[0] === 'randevularim') return { name: 'mine' };
     if (p[0] === 'berber') return { name: 'barber', tab: p[1] || 'bugun' };
+    if (BIZ) return { name: 'barber', tab: 'bugun' };
     return { name: 'discover' };
   }
   const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
 
   function setNav(r) {
+    if (BIZ) { bizNav(r); return; }
     const tab = r.name === 'mine' ? 'mine' : r.name === 'barber' ? 'barber' : 'discover';
     $$('.tabs a').forEach((a) => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  }
+  // İşletme uygulamasında alt menü berberin bölümleridir; girişte ve usta hesabında gizlenir
+  function bizNav(r) {
+    const nav = $('.tabs');
+    if (!nav) return;
+    const owner = S.my && S.my.shop && !isStaff();
+    nav.hidden = !owner;
+    document.body.classList.toggle('no-tabs', !owner);
+    if (!owner) return;
+    const items = [['bugun', '◷', 'Randevular', '#/berber'], ['musteriler', '☺', 'Müşteriler', '#/berber/musteriler'], ['rapor', '▤', 'Rapor', '#/berber/rapor'], ['ayarlar', '⚙', 'Ayarlar', '#/berber/ayarlar']];
+    if (S.my.isAdmin) items.push(['yonetim', '★', 'Yönetim', '#/berber/yonetim']);
+    const html = items.map(([k, ic, label, href]) => `<a href="${href}" data-tab="${k}"><span aria-hidden="true" class="ti">${ic}</span>${label}</a>`).join('');
+    if (nav.dataset.sig !== html) { nav.innerHTML = html; nav.dataset.sig = html; }
+    const cur = r.name === 'barber' ? r.tab : '';
+    $$('a', nav).forEach((a) => { if (a.dataset.tab === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   }
 
   let seq = 0;
@@ -408,6 +431,7 @@
     if (pts.length > 1) map.fitBounds(pts.map((x) => [x.lat, x.lng]), { padding: [24, 24] });
   }
   function after(r) {
+    if (BIZ) bizNav(r);
     if (r.name === 'discover' && S.view === 'map') drawMap();
     document.title = r.name === 'discover' ? APP : `${(($('h1', main) || {}).textContent || '').trim()} | ${APP}`;
     if (r.name === 'barber' && r.tab === 'ayarlar') drawQr();
@@ -451,7 +475,8 @@
     list.sort((a, b) => (b.fav - a.fav) || (S.sort === 'soon' ? bySoon(a, b) : byKm(a, b)));
     const locOpts = Object.keys(PLACES).map((k) => `<option ${S.loc && S.loc.name === k ? 'selected' : ''}>${esc(k)}</option>`).join('');
     const mine = S.loc && !PLACES[S.loc.name] ? `<option selected>${esc(S.loc.name)}</option>` : '';
-    return `<h1>Berber bul</h1>
+    const bizUser = !BIZ && api.session && api.session.access_token;
+    return `${bizUser ? `<aside class="card biz-cta biz-top"><p><b>Berber hesabınla girişlisin.</b></p><p class="mut">Dükkanını artık ayrı uygulamadan yönetiyorsun: Bi Koltuk İşletme. Açınca ana ekrana ekle.</p><a class="btn" href="isletme/#/berber">Bi Koltuk İşletme'yi aç</a></aside>` : ''}<h1>Berber bul</h1>
     <div class="row" style="align-items:flex-end">
       <div style="flex:1 1 180px"><label for="loc">Konumun</label><select id="loc">${mine}${locOpts}</select></div>
       <button class="sm" data-act="gps" data-v="">Konumumu kullan</button>
@@ -474,7 +499,8 @@
     <label for="search" class="sr-only">Dükkan ara</label>
     <input id="search" type="search" placeholder="Dükkan ya da semt ara" value="${esc(S.search)}" autocomplete="off" style="margin-top:10px">
     ${f.length ? '<p class="hint">Favorilerin listenin başında görünür.</p>' : ''}
-    <ul class="plain" id="shop-list" aria-live="polite">${list.map(shopCard).join('') || `<li class="card empty"><p><b>${term ? 'Aramana uyan dükkan yok.' : 'Henüz listede dükkan yok.'}</b></p><p class="mut">Berber misin? Alttaki <b>Berber</b> sekmesinden dükkanını ücretsiz ekle.</p></li>`}</ul>`;
+    <ul class="plain" id="shop-list" aria-live="polite">${list.map(shopCard).join('') || `<li class="card empty"><p><b>${term ? 'Aramana uyan dükkan yok.' : 'Henüz listede dükkan yok.'}</b></p><p class="mut">Berber misin? <a href="${ROOT}isletme/">Bi Koltuk İşletme</a> ile dükkanını ücretsiz ekle.</p></li>`}</ul>
+    <aside class="card biz-cta"><p><b>Berber ya da kuaför müsün?</b></p><p class="mut">Dükkanını ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Bi Koltuk İşletme'yi aç</a></aside>`;
   }
   function shopCard(x) {
     const thumb = x.photo ? `<img class="thumb" src="${esc(api.photoUrl(x.photo))}" alt="" loading="lazy">` : `<div class="thumb ph" aria-hidden="true">${esc(x.name.trim()[0] || '?')}</div>`;
@@ -664,7 +690,7 @@
         <label for="c-note">Nasıl bir kesim istiyorsun? (isteğe bağlı)</label>
         <textarea id="c-note" name="note" maxlength="200" rows="2" placeholder="Örn. Yanlar 2 numara, üstü makasla biraz alınsın">${esc((store.get('rv_notes', {}) || {})[b.slug] || '')}</textarea>
         <label class="chk"><input type="checkbox" name="remember" checked>Bilgilerimi bu telefonda hatırla</label>
-        <p class="hint">Adın, telefonun ve isteğin sadece bu randevu için dükkanla paylaşılır. <a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p>
+        <p class="hint">Adın, telefonun ve isteğin sadece bu randevu için dükkanla paylaşılır. <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p>
         <button class="btn">Randevuyu onayla</button>
         <button type="button" class="btn sec" data-act="release" data-v="">Vazgeç, başka saat seç</button>
       </form></section>`;
@@ -827,7 +853,7 @@
     : `<form data-form="${t}" class="card" novalidate>
       <label for="a-email">E-posta</label><input id="a-email" name="email" type="email" required autocomplete="email">
       <label for="a-pass">Şifre</label><input id="a-pass" name="password" type="password" required minlength="8" autocomplete="${t === 'signup' ? 'new-password' : 'current-password'}">
-      ${t === 'signup' ? '<p class="hint">En az 8 karakter. Kayıt olarak <a href="gizlilik.html" target="_blank" rel="noopener">gizlilik politikasını</a> okuduğunu kabul edersin.</p>' : ''}
+      ${t === 'signup' ? '<p class="hint">En az 8 karakter. Kayıt olarak <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">gizlilik politikasını</a> okuduğunu kabul edersin.</p>' : ''}
       <button class="btn">${t === 'signup' ? 'Hesap oluştur' : 'Giriş yap'}</button>
       ${t === 'login' ? '<button type="button" class="lnk" data-act="auth-tab" data-v="reset">Şifremi unuttum</button>' : ''}
     </form>`}`;
@@ -950,7 +976,7 @@
   const pkgsOf = (k) => (S.my.packages || []).filter((p) => p.ckey === k);
 
   function barberShell(tab, body) {
-    if (isStaff()) return `${setupBanner()}${body}`;
+    if (isStaff() || BIZ) return `${setupBanner()}${body}`;
     const t = (k, label, href) => `<a href="${href}" ${tab === k ? 'aria-current="page"' : ''}>${label}</a>`;
     return `${setupBanner()}<nav class="subnav" aria-label="Berber bölümleri">${t('bugun', 'Randevular', '#/berber')}${t('musteriler', 'Müşteriler', '#/berber/musteriler')}${t('rapor', 'Rapor', '#/berber/rapor')}${t('ayarlar', 'Ayarlar', '#/berber/ayarlar')}${S.my && S.my.isAdmin ? t('yonetim', 'Yönetim', '#/berber/yonetim') : ''}</nav>${body}`;
   }
@@ -1413,7 +1439,7 @@
     const m = S.my;
     const acc = (m.accounts || []).find((x) => x.staff_id === st.id);
     const code = acc && !acc.user_id && acc.code && new Date(acc.code_expires) > new Date() ? acc.code : '';
-    const text = `Merhaba ${st.name}, Bi Koltuk'ta ${m.shop.name} ekibine katılmak için ${siteUrl()}#/berber adresini aç, e-postanla "Kayıt ol", sonra "Davet kodu" kısmına şunu yaz: ${code}`;
+    const text = `Merhaba ${st.name}, Bi Koltuk'ta ${m.shop.name} ekibine katılmak için Bi Koltuk İşletme'yi aç: ${bizUrl()} . E-postanla "Kayıt ol", sonra "Davet kodu" kısmına şunu yaz: ${code}`;
     return `<div class="svc-row"><p><b>Kendi telefonundan giriş</b></p>${acc && acc.user_id
       ? `<p class="okc">${esc(st.name)} kendi hesabıyla giriyor; sadece kendi randevularını görür.</p><button class="sm" data-act="staff-unlink" data-v="${st.id}" data-two="1">Bağlantıyı kaldır</button>`
       : code
@@ -1536,7 +1562,7 @@
         <form data-form="delete-account" novalidate><p>Dükkanın, personelin, hizmetlerin, randevu kayıtların, yorumların ve fotoğrafların kalıcı olarak silinir. Bu geri alınamaz.</p>
         <label for="del-c">Onaylamak için SİL yaz</label><input id="del-c" name="c" autocomplete="off">
         <button class="btn red">Hesabımı kalıcı olarak sil</button></form></details>
-      <p><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p></section>`;
+      <p><a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p></section>`;
   }
 
   // ===================================================================
@@ -2478,9 +2504,12 @@
     const sp = new URLSearchParams(location.search).get('s');
     if (sp && !location.hash) history.replaceState(null, '', `${siteUrl()}#/b/${encodeURIComponent(sp)}`);
     try { await authFromHash(); } catch { /* bağlantı yoksa aşağıdaki görünüm hatayı gösterir */ }
-    window.addEventListener('hashchange', () => render());
+    // Müşteri uygulamasında berber bölümü yok: eski linkler ve e-posta onayları işletme uygulamasına gider
+    const toBiz = () => { if (!BIZ && /^#\/?berber/.test(location.hash)) { location.replace(bizUrl() + location.hash); return true; } return false; };
+    if (toBiz()) return;
+    window.addEventListener('hashchange', () => { if (!toBiz()) render(); });
     try { await render(); } finally { loader.booted(); }
-    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(`${ROOT}sw.js`, { scope: ROOT || './' }).catch(() => {});
   }
   boot();
 }());

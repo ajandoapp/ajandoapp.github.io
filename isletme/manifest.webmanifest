@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "Bi Koltuk İşletme: Berber Randevu Yönetimi",
+  "short_name": "BK İşletme",
+  "description": "Berber ve kuaförler için randevu, müşteri ve dükkan yönetimi. Müşterilerin Bi Koltuk'tan online randevu alır.",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "./#/berber",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1A2B",
+  "theme_color": "#0F1A2B",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "../icons/isletme-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../icons/isletme-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../icons/isletme-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Bugünün randevuları", "url": "./#/berber", "icons": [{ "src": "../icons/isletme-icon-192.png", "sizes": "192x192" }] },
+    { "name": "Müşteriler", "url": "./#/berber/musteriler", "icons": [{ "src": "../icons/isletme-icon-192.png", "sizes": "192x192" }] }
+  ]
+}

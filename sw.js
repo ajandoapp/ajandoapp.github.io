@@ -1,7 +1,8 @@
 // Uygulama kabuğunu önbelleğe alır. Önce ağ: yeni sürüm her zaman hemen gelir; internet yoksa önbellek.
-const CACHE = 'bikoltuk-v14';
+const CACHE = 'bikoltuk-v15';
 const SHELL = ['./', './index.html', './app.css', './app.js', './config.js', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './gizlilik.html', './hesap-silme.html'];
+  './icons/icon-192.png', './icons/icon-512.png', './gizlilik.html', './hesap-silme.html',
+  './isletme/', './isletme/index.html', './isletme/manifest.webmanifest', './icons/isletme-icon-192.png', './icons/isletme-icon-512.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'];
 
 self.addEventListener('install', (e) => {
@@ -31,7 +32,7 @@ self.addEventListener('fetch', (e) => {
       if (res.redirected) return Response.redirect(res.url, 302);
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))));
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match(url.pathname.includes('/isletme/') ? './isletme/index.html' : './index.html'))));
     return;
   }
   if (url.hostname === 'cdnjs.cloudflare.com' || url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com')) {
