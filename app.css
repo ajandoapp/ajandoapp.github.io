@@ -322,3 +322,19 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .crew-card[aria-pressed="true"] .crew-n { background: var(--ink); color: var(--card); }
 .av.ph.all { background: var(--ink); font-size: 17px; }
 .focus-note { margin: 4px 0 0; font-size: 14px; }
+
+/* sürüm 16: ilk adımlar */
+.onb { border-color: #D9A441; }
+.onb-bar { height: 8px; border-radius: 4px; background: var(--bg); margin: 10px 0 6px; overflow: hidden; }
+.onb-bar span { display: block; height: 100%; background: #2E9A57; border-radius: 4px; }
+.onb-list { list-style: none; padding: 0; margin: 6px 0 8px; display: grid; gap: 2px; }
+.onb-item { display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 10px 4px; background: none; border: 0; border-radius: 10px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.onb-item:hover { background: var(--bg); }
+.onb-item b { display: block; }
+.onb-item small { display: block; color: var(--mut); font-size: 13px; line-height: 1.35; margin-top: 2px; }
+.onb-dot { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; margin-top: 1px; }
+.onb-list li.ok .onb-dot { background: #2E9A57; border-color: #2E9A57; color: #fff; }
+.onb-list li.ok b { color: var(--mut); text-decoration: line-through; text-decoration-thickness: 1px; }
+.flash { animation: flash 1.8s ease-out; }
+@keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px #D9A441; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .flash { animation: none; outline: 3px solid #D9A441; } }

@@ -432,6 +432,18 @@
   }
   function after(r) {
     if (BIZ) bizNav(r);
+    if (S.scrollTo && r.name === 'barber' && r.tab === 'ayarlar') {
+      const el = document.getElementById(S.scrollTo);
+      if (el) {
+        S.scrollTo = null;
+        setTimeout(() => {
+          el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+          el.classList.add('flash');
+          setTimeout(() => el.classList.remove('flash'), 1800);
+          const f = el.querySelector('h2'); if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); }
+        }, 60);
+      }
+    }
     if (r.name === 'discover' && S.view === 'map') drawMap();
     document.title = r.name === 'discover' ? APP : `${(($('h1', main) || {}).textContent || '').trim()} | ${APP}`;
     if (r.name === 'barber' && r.tab === 'ayarlar') drawQr();
@@ -990,7 +1002,7 @@
     return `<section class="card status bad" role="alert"><h2>Kurulum eksik</h2>
       <p>Veritabanının yeni parçası henüz çalıştırılmamış. Bu yüzden son eklenen özelliklerin bir kısmı (onay, sadakat, paket, usta girişi gibi) çalışmıyor.</p>
       <p>Kurulum sayfasında <b>Hepsini kopyala</b>'ya dokun, Supabase'e yapıştır ve çalıştır.</p>
-      <a class="btn" href="kurulum/" target="_blank" rel="noopener">Kurulum sayfasını aç</a></section>`;
+      <a class="btn" href="${ROOT}kurulum/" target="_blank" rel="noopener">Kurulum sayfasını aç</a></section>`;
   }
   function shopState(m) {
     const s = m.shop;
@@ -1000,6 +1012,32 @@
     if (!s.accepting) return 'closed';
     return 'live';
   }
+  // Yeni hesap için ilk adımlar: her madde dokununca ilgili ayara götürür
+  const onbKey = () => `rv_onb_${S.my.shop.id}`;
+  const onbGet = () => store.get(onbKey(), {}) || {};
+  const onbMark = (k) => { if (!S.my || !S.my.shop || isStaff()) return; const o = onbGet(); if (!o[k]) { o[k] = 1; store.set(onbKey(), o); } };
+  function firstStepsHtml() {
+    const m = S.my;
+    if (!m || !m.shop || isStaff()) return '';
+    const o = onbGet();
+    if (o.hidden) return '';
+    const act = m.staff.filter((x) => x.active);
+    const steps = [
+      ['s-menu', 'Fiyat listeni doldur', 'Hazır listede sadece fiyatı yaz. Boş bıraktığın hizmet görünmez.', m.services.some((v) => v.active)],
+      ['s-staff', 'Ustalarını ekle', 'Her ustanın kendi çizelgesi olur. Farklı fiyatı varsa kartından değiştir.', act.length > 0],
+      ['s-staff', 'Ustaların fotoğrafını koy', 'Ustanın kartında "Fotoğraf ekle". Müşteri kimi seçtiğini görür.', act.some((x) => x.photo)],
+      ['s-photos', 'Dükkanın fotoğraflarını ekle', 'İçeriden, koltuklardan, tabeladan 3-4 fotoğraf.', (m.shop.photos || []).length > 0],
+      ['s-profile', 'Tam konumunu kaydet', 'Dükkandayken "Dükkanın konumunu bu telefondan al". Müşteri mesafeyi ve yolu doğru görür.', !!o.loc],
+      ['s-hours', 'Çalışma saatlerini kontrol et', 'Kapalı günleri ve öğle arasını ayarla.', !!o.hours],
+      ['s-link', 'Linkini ve QR kodunu paylaş', 'Instagram biyografi, WhatsApp durumu, aynanın yanına QR.', !!o.link],
+    ];
+    const done = steps.filter((x) => x[3]).length;
+    if (done === steps.length) return '';
+    return `<section class="card onb" aria-labelledby="onb-h"><div class="row"><h2 id="onb-h" style="margin:0">İlk adımlar</h2><span class="mut">${done}/${steps.length}</span></div>
+      <div class="onb-bar" role="progressbar" aria-label="İlk adımlar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}"><span style="width:${Math.round((done / steps.length) * 100)}%"></span></div>
+      <ol class="onb-list">${steps.map(([id, t, h, ok]) => `<li class="${ok ? 'ok' : ''}"><button class="onb-item" data-act="goto-set" data-v="${id}"><span class="onb-dot" aria-hidden="true">${ok ? '✓' : ''}</span><span><b>${t}</b><small>${h}</small></span><span class="sr-only">${ok ? ', tamamlandı' : ', yapılmadı'}</span></button></li>`).join('')}</ol>
+      <button class="lnk" data-act="onb-hide" data-v="">Bu listeyi gizle</button></section>`;
+  }
   function statusCard() {
     const m = S.my;
     const st = shopState(m);
@@ -1008,7 +1046,8 @@
     const hasLoc = m.shop.lat != null;
     const hasPhoto = (m.shop.photos || []).length > 0;
     const li = (ok, t) => `<li>${ok ? '<span class="okc" aria-hidden="true">✓</span>' : '<span aria-hidden="true">○</span>'} ${t}<span class="sr-only">${ok ? ', tamamlandı' : ', yapılmadı'}</span></li>`;
-    const todo = (hasStaff && hasSvc && hasLoc && hasPhoto) ? '' : `<ul class="plain checklist">${li(hasStaff, 'Personel ekle')}${li(hasSvc, 'Personele hizmet ve fiyat ekle')}${li(hasLoc, 'Dükkan konumunu kaydet')}${li(hasPhoto, 'Fotoğraf ekle')}</ul>`;
+    void li; void hasStaff; void hasSvc; void hasLoc; void hasPhoto;
+    const todo = '';
     const goBtn = S.route && S.route.tab === 'ayarlar' ? '' : '<a class="btn sec" href="#/berber/ayarlar">Ayarlara git</a>';
     if (st === 'pending') {
       return `<section class="card status pending" role="status"><h2>Dükkanın onay bekliyor</h2>
@@ -1128,7 +1167,7 @@
     const freed = dayAppts.some((a) => a.status === 'cancelled') && waiting.length;
     return `${staffMode ? `<h1 style="margin:8px 0 0">${esc(s.name)}</h1><p class="mut">${esc(staffName(m.me))}, burada sadece kendi randevularını görüyorsun.</p>` : `<div class="row" style="margin-top:8px"><h1 style="margin:0">${esc(s.name)}</h1>
       <button class="switch" role="switch" aria-checked="${s.accepting}" data-act="accepting" data-v="">Online randevu ${s.accepting ? 'açık' : 'kapalı'}</button></div>
-    ${['live', 'closed'].includes(shopState(m)) ? '' : statusCard()}`}
+    ${['live', 'closed'].includes(shopState(m)) ? '' : statusCard()}${firstStepsHtml()}`}
     <div class="daynav"><button class="sm" data-act="day" data-v="-1" aria-label="Önceki gün">‹</button>
       <b>${esc(relDay(m.day))}${m.day !== today() && m.day !== addDays(today(), 1) ? '' : `<br><span class="mut">${esc(dLabel(m.day, { day: 'numeric', month: 'long' }))}</span>`}</b>
       <button class="sm" data-act="day" data-v="1" aria-label="Sonraki gün">›</button></div>
@@ -1516,11 +1555,12 @@
       <input id="rp-${r.id}" name="reply" maxlength="500" value="${esc(r.reply || '')}"><button class="sm" style="margin-top:8px">${r.reply ? 'Yanıtı güncelle' : 'Yanıtla'}</button></form></li>`).join('');
     return `<h1>Ayarlar</h1>
     ${statusCard()}
+    ${S.route && S.route.tab === 'ayarlar' ? firstStepsHtml() : ''}
     <section class="card" id="s-link"><h2 style="margin-top:0">Müşteri linkin ve QR kodun</h2>
       <p>Müşterilerin bu linkten ya da QR koddan randevu alır. Instagram biyografine, WhatsApp durumuna ve vitrine koy.</p>
       <p class="linkbox" id="shop-link">${esc(link)}</p><div id="qr-box"></div>
       <div class="acts"><button class="sm pri" data-act="copy-link" data-v="">Linki kopyala</button>
-      <a class="sm" href="${esc(waLink('', `${s.name} için online randevu: ${link}`))}" target="_blank" rel="noopener">WhatsApp'ta paylaş</a></div>
+      <a class="sm" data-act="share-wa" href="${esc(waLink('', `${s.name} için online randevu: ${link}`))}" target="_blank" rel="noopener">WhatsApp'ta paylaş</a></div>
       <p class="hint">İpucu: Müşterine dükkanını uygulamada "Favori" yapmasını söyle; favori dükkanlar listesinin en başında görünür.</p></section>
     ${calHtml()}
 
@@ -1891,6 +1931,13 @@
     unqueue: (btn) => busy(btn, async () => { await api.del('walkins', `id=eq.${btn.dataset.v}`); await refreshMy('day'); }),
     'wl-notify': (el) => { api.patch('waitlist', `id=eq.${el.dataset.v}`, { status: 'notified' }).then(() => refreshMy('day')).catch(() => {}); },
     'wl-del': (btn) => busy(btn, async () => { await api.del('waitlist', `id=eq.${btn.dataset.v}`); await refreshMy('day'); }),
+    'goto-set': (btn) => {
+      S.scrollTo = btn.dataset.v;
+      if (S.route && S.route.tab === 'ayarlar') { after(S.route); return; }
+      location.hash = '#/berber/ayarlar';
+    },
+    'onb-hide': () => { const o = onbGet(); o.hidden = 1; store.set(onbKey(), o); redraw(); toast('Liste gizlendi. Ayarlar her zaman alttaki menüde.'); },
+    'share-wa': () => { onbMark('link'); },
     'cal-link': (btn) => busy(btn, async () => {
       const m = S.my;
       const id = btn.dataset.v || null;
@@ -1930,6 +1977,7 @@
       catch { const el = btn.closest('li').querySelector('.linkbox'); const rg = document.createRange(); rg.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); toast('Link seçildi, kopyala diyebilirsin.'); }
     },
     'copy-link': async () => {
+      onbMark('link');
       const link = shopLink(S.my.shop.slug);
       try { await navigator.clipboard.writeText(link); toast('Link kopyalandı.'); }
       catch { const el = $('#shop-link'); const rg = document.createRange(); rg.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); toast('Link seçildi, kopyala diyebilirsin.'); }
@@ -1940,6 +1988,7 @@
       await api.patch('shops', `id=eq.${S.my.shop.id}`, { lat: c[0], lng: c[1] });
       S.disc = null;
       await refreshMy();
+      onbMark('loc');
       toast('Dükkanın konumu kaydedildi.');
     }),
     'photo-del': (btn) => {
@@ -2356,6 +2405,7 @@
       toast(done);
     },
     async hours(d) {
+      onbMark('hours');
       const hours = {};
       for (const [k, n] of DAYS) {
         if (d[`o${k}`]) {
