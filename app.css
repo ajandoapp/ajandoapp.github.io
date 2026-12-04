@@ -338,3 +338,21 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .flash { animation: flash 1.8s ease-out; }
 @keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px #D9A441; } 100% { box-shadow: 0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; outline: 3px solid #D9A441; } }
+
+/* sürüm 21: hatırlatma, saat değiştirme, QR sıra */
+.remind { border-color: #2E9A57; }
+.remind-on { margin: 10px 0; }
+.resched-note { background: #EEF4FF; border-color: #B9CDEF; }
+.sira { text-align: center; }
+.sira-big { font-size: 64px; font-weight: 800; line-height: 1; margin: 6px 0 10px; letter-spacing: -1px; }
+.sira-now { text-align: center; background: #E3F4E8; border-color: #2E9A57; }
+.sira-now .sira-big { font-size: 40px; color: #17663A; }
+.sira-staff li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.sira-staff li span:nth-child(2) { flex: 1; }
+.tmr summary { cursor: pointer; list-style: revert; }
+.tmr-row { align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
+@media (prefers-color-scheme: dark) {
+  .resched-note { background: #17233A; border-color: #2C4470; }
+  .sira-now { background: #173B26; }
+  .sira-now .sira-big { color: #9BE0B4; }
+}

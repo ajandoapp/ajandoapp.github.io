@@ -1,5 +1,5 @@
 // Uygulama kabuğunu önbelleğe alır. Önce ağ: yeni sürüm her zaman hemen gelir; internet yoksa önbellek.
-const CACHE = 'bikoltuk-v21';
+const CACHE = 'bikoltuk-v22';
 const SHELL = ['./', './index.html', './app.css', './app.js', './config.js', './izleme.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './gizlilik.html', './hesap-silme.html',
   './isletme/', './isletme/index.html', './isletme/manifest.webmanifest', './icons/isletme-icon-192.png', './icons/isletme-icon-512.png'];
@@ -50,8 +50,8 @@ self.addEventListener('push', (e) => {
   e.waitUntil(self.registration.showNotification(d.title || 'Bi Koltuk İşletme', {
     body: d.body || '',
     tag: d.tag || 'bikoltuk',
-    icon: './icons/isletme-icon-192.png',
-    badge: './icons/isletme-icon-192.png',
+    icon: String(d.url || '').includes('isletme') ? './icons/isletme-icon-192.png' : './icons/icon-192.png',
+    badge: String(d.url || '').includes('isletme') ? './icons/isletme-icon-192.png' : './icons/icon-192.png',
     lang: 'tr',
     renotify: true,
     requireInteraction: true,
@@ -64,7 +64,8 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const target = new URL((e.notification.data && e.notification.data.url) || './isletme/#/berber', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    const open = list.find((c) => c.url.includes('/isletme/'));
+    const biz = target.includes('/isletme/');
+    const open = list.find((c) => (biz ? c.url.includes('/isletme/') : !c.url.includes('/isletme/')));
     if (open) { open.focus(); return open.navigate ? open.navigate(target).catch(() => {}) : undefined; }
     return self.clients.openWindow(target);
   }));

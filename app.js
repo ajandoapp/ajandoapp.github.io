@@ -93,6 +93,11 @@
   // ===================================================================
   class AppError extends Error { constructor(code, data) { super(code); this.code = code; this.data = data; } }
   const MSG = {
+    IOS_INSTALL: 'iPhone\'da bildirim için önce Safari\'de Paylaş → Ana Ekrana Ekle de, sonra uygulamayı ana ekrandan aç.',
+    PUSH_UNSUPPORTED: 'Bu tarayıcı bildirimleri desteklemiyor.',
+    PUSH_DENIED: 'Bildirime izin verilmedi. Telefon ayarlarından izin verebilirsin.',
+    TOO_MANY_CHANGES: 'Bu randevunun saatini en fazla 3 kez değiştirebilirsin. Dükkanı arayabilirsin.',
+    QUEUE_FULL: 'Sıra şu an çok kalabalık. Biraz sonra tekrar dene ya da dükkana sor.',
     NETWORK: 'İnternete bağlanılamadı. Bağlantını kontrol edip tekrar dene.',
     SLOT_TAKEN: 'Bu saat az önce doldu. Başka bir saat seç.',
     HOLD_EXPIRED: 'Saati tutma süren doldu. Saati yeniden seç.',
@@ -313,7 +318,7 @@
     } catch { /* takip çalışmazsa uygulamayı etkilemesin */ }
   };
   // Kullanım ölçümü: sadece ekran adı ve olay adı gider, formdaki bilgiler gitmez
-  const FORM_EVENTS = { confirm: 'randevu_onaylandi', signup: 'berber_kayit', login: 'berber_giris', onboard: 'dukkan_olusturuldu', quick: 'berber_randevu_ekledi', 'add-appt': 'berber_randevu_ekledi', 'price-list': 'fiyat_listesi_kaydedildi', review: 'yorum_yazildi', waitlist: 'bekleme_listesi', 'staff-add': 'usta_eklendi', claim: 'usta_hesap_baglandi' };
+  const FORM_EVENTS = { move: 'saat_degistirildi', queue: 'siraya_girdi', confirm: 'randevu_onaylandi', signup: 'berber_kayit', login: 'berber_giris', onboard: 'dukkan_olusturuldu', quick: 'berber_randevu_ekledi', 'add-appt': 'berber_randevu_ekledi', 'price-list': 'fiyat_listesi_kaydedildi', review: 'yorum_yazildi', waitlist: 'bekleme_listesi', 'staff-add': 'usta_eklendi', claim: 'usta_hesap_baglandi' };
   const track = (ev, props) => { try { if (window.posthog && posthog.__loaded) posthog.capture(ev, props || {}); } catch { /* ölçüm çalışmazsa uygulamayı etkilemesin */ } };
   let lastPv = '';
   const pageview = (r) => {
@@ -351,7 +356,8 @@
   function parseRoute() {
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     const p = h.split('/').filter(Boolean);
-    if (p[0] === 'b' && p[1]) return p[2] === 'randevu' ? { name: 'book', slug: p[1] } : { name: 'shop', slug: p[1] };
+    if (p[0] === 'b' && p[1]) return p[2] === 'randevu' ? { name: 'book', slug: p[1] } : p[2] === 'sira' ? { name: 'queue', slug: p[1] } : { name: 'shop', slug: p[1] };
+    if (p[0] === 'sira') return { name: 'queue', slug: null };
     if (p[0] === 'randevularim') return { name: 'mine' };
     if (p[0] === 'berber') return { name: 'barber', tab: p[1] || 'bugun' };
     if (BIZ) return { name: 'barber', tab: 'bugun' };
@@ -456,6 +462,8 @@
   }
   function after(r) {
     pageview(r);
+    clearInterval(after.qt);
+    if (r.name === 'queue' && S.q && S.q.st && !S.q.st.called) after.qt = setInterval(() => { if (S.route && S.route.name === 'queue' && document.visibilityState === 'visible') render({ quiet: true }); }, 20000);
     if (r.name === 'barber' && S.my && S.my.shop && !S.pushAsked) { S.pushAsked = true; pushRefresh().then((c) => { if (c) redraw(); }).catch(() => {}); }
     if (BIZ) bizNav(r);
     if (S.scrollTo && r.name === 'barber' && r.tab === 'ayarlar') {
@@ -667,10 +675,11 @@
   function bookHtml(r) {
     const b = S.bk;
     const { shop: s, staff, services } = S.shops[r.slug];
+    if (b.done && b.done.moved) return movedHtml(s, b.done);
     if (b.done) return doneHtml(s, b.done);
     if (!s.accepting) return `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>${esc(s.name)}</h1><p class="card hot">Dükkan şu an online randevu almıyor. Dükkanı arayabilirsin.</p>`;
     const bookable = staff.filter((st) => services.some((v) => v.staff_id === st.id));
-    let h = `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>Randevu al</h1>
+    let h = `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>${b.resched ? 'Yeni saat seç' : 'Randevu al'}</h1>${b.resched ? `<p class="card resched-note">Randevunu taşıyorsun. Eski saatin (${esc(relDay(dateOf(b.resched.at)))}, ${esc(hm(b.resched.at))}) yeni saati onaylayana kadar senin.</p>` : ''}
       <h2 id="h-staff">Kimden almak istersin?</h2><div class="picks" role="group" aria-labelledby="h-staff">${bookable.map((st) =>
         `<button class="card pick" aria-pressed="${b.staff === st.id}" data-act="pick-staff" data-v="${st.id}">${avatar(st)}<b>${esc(st.name)}</b><span class="mut">${esc(st.title)}</span></button>`).join('')}</div>`;
     if (!bookable.length) return `${h}<p class="card">Bu dükkan henüz hizmet eklemedi.</p>`;
@@ -720,7 +729,10 @@
       <p><b>${esc(relDay(dateOf(b.hold.at)))}, ${esc(hm(b.hold.at))}</b></p>
       <p>${esc(st ? st.name : '')}, ${esc(pk.name)} (${pk.mins} dk)</p>
       <p class="total">${TL(b.hold.price)}</p>${b.hold.surge ? `<p class="hot">Yoğun gün farkı dahil (normalde ${TL(b.hold.base)})</p>` : b.hold.price < b.hold.base ? `<p class="okc">İndirimli saat (normalde ${TL(b.hold.base)})</p>` : ''}
-      <form data-form="confirm" novalidate>
+      ${b.resched ? `<p class="card resched-note">Eski saatin: <b>${esc(relDay(dateOf(b.resched.at)))}, ${esc(hm(b.resched.at))}</b>. Onaylarsan randevun bu yeni saate taşınır.</p>
+      <form data-form="move" novalidate><button class="btn">Saati değiştir</button>
+        <button type="button" class="btn sec" data-act="release" data-v="">Vazgeç, başka saat seç</button></form></section>` : ''}
+      ${b.resched ? '' : `<form data-form="confirm" novalidate>
         <label for="c-name">Adın ve soyadın</label>
         <input id="c-name" name="name" required minlength="2" maxlength="60" autocomplete="name" value="${esc(me.name)}">
         <label for="c-phone">Cep telefonun</label>
@@ -731,7 +743,64 @@
         <p class="hint">Adın, telefonun ve isteğin sadece bu randevu için dükkanla paylaşılır. <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p>
         <button class="btn">Randevuyu onayla</button>
         <button type="button" class="btn sec" data-act="release" data-v="">Vazgeç, başka saat seç</button>
-      </form></section>`;
+      </form></section>`}`;
+  }
+  // Kapıdan sıraya girme (QR)
+  async function loadQueue(r) {
+    const mine = store.get('rv_queue', null);
+    S.q = { info: null, st: null };
+    const slug = r.slug || (mine && mine.slug);
+    if (mine && (!r.slug || mine.slug === r.slug)) {
+      S.q.st = await api.rpc('queue_status', { p_token: mine.token });
+      if (S.q.st.gone) { store.del('rv_queue'); S.q.gone = true; S.q.st = null; }
+    }
+    if (slug && !S.q.st) S.q.info = await api.rpc('queue_info', { p_slug: slug });
+    S.q.slug = slug;
+  }
+  function siraHtml() {
+    const q = S.q || {};
+    const st = q.st;
+    if (st) {
+      const pushOn = store.get('rv_qpush', '') === (store.get('rv_queue', {}) || {}).token;
+      if (st.called) {
+        return `<h1>${esc(st.shop)}</h1><section class="card sira-now" role="status"><p class="sira-big">Sıran geldi!</p>
+          <p><b>${esc(st.staff)}</b> seni bekliyor. Koltuğa geçebilirsin.</p></section>`;
+      }
+      return `<h1>${esc(st.shop)}</h1>
+      <section class="card sira" role="status" aria-live="polite">
+        <p class="mut">Sıradaki yerin</p>
+        <p class="sira-big">${st.ahead + 1}.</p>
+        <p>${st.ahead ? `Önünde <b>${st.ahead} kişi</b> var.` : '<b>Sıradaki sensin.</b>'} ${st.wait > 0 ? `Yaklaşık <b>${st.wait} dakika</b>.` : ''}</p>
+        <p class="mut">${esc(st.staff)}, ${esc(st.service)} · ${esc(st.name)}</p>
+        <p class="hint">Bu sayfa kendini yeniler.</p>
+      </section>
+      ${pushOn ? '<p class="okc">✓ Sıran gelince telefonuna bildirim gelecek. Dışarıda bekleyebilirsin.</p>'
+        : `<section class="card"><p><b>Dışarıda mı bekleyeceksin?</b> Sıran gelince telefonuna bildirim gelsin.</p><button class="btn" data-act="q-push" data-v="">Sıram gelince haber ver</button></section>`}
+      <button class="btn sec" data-act="q-leave" data-v="" data-two="1">Sıradan çık</button>`;
+    }
+    const info = q.info;
+    if (!info) return '<h1>Sıra</h1><p class="card">Dükkan bulunamadı. QR kodu tekrar okut.</p>';
+    const me = store.get('rv_me', { name: '', phone: '' });
+    const total = info.staff.reduce((x, y) => x + y.waiting, 0);
+    return `<a class="back" href="#/b/${esc(info.slug)}">‹ ${esc(info.name)}</a><h1>Sıraya gir</h1>
+    ${q.gone ? '<p class="card okc">Sıradan çıktın ya da hizmetin başladı. İyi tıraşlar!</p>' : ''}
+    <section class="card"><p><b>${esc(info.name)}</b>: şu an sırada <b>${total} kişi</b> var.</p>
+      <ul class="plain sira-staff">${info.staff.map((x) => `<li>${avatar(x)}<span>${esc(x.name)}</span><span class="mut">${x.waiting ? `${x.waiting} kişi` : 'boş'}</span></li>`).join('')}</ul></section>
+    <form data-form="queue" class="card" novalidate>
+      <label for="q-name">Adın</label><input id="q-name" name="name" required minlength="2" maxlength="60" autocomplete="name" value="${esc(me.name)}">
+      <label for="q-phone">Cep telefonun (isteğe bağlı)</label><input id="q-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xx xxx xx xx" value="${esc(me.phone ? fmtPhone(me.phone) : '')}">
+      <label for="q-svc">Ne yaptıracaksın?</label><select id="q-svc" name="service">${info.services.map((n) => `<option>${esc(n)}</option>`).join('')}</select>
+      <label for="q-staff">Usta</label><select id="q-staff" name="staff"><option value="">Farketmez (en kısa sıra)</option>${info.staff.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+      <button class="btn">Sıraya gir</button>
+      <p class="hint">Adın sadece dükkanda sıranı göstermek için kullanılır.</p></form>
+    <p class="mut">Başka bir gün için mi? <a href="#/b/${esc(info.slug)}/randevu">Randevu al</a></p>`;
+  }
+  function movedHtml(s, d) {
+    return `<h1>Saatin değişti</h1>
+    <section class="card"><p class="total">${esc(relDay(dateOf(d.at)))}, ${esc(hm(d.at))}</p>
+      <p><b>${esc(s.name)}</b></p><p>${esc(d.staff)}, ${esc(d.svc)}</p>
+      <p class="mut">Eski saat (${esc(relDay(dateOf(d.old)))}, ${esc(hm(d.old))}) boşaltıldı. Dükkana haber verildi.</p>
+      <a class="btn" href="#/randevularim">Randevularım</a></section>${remindCard()}`;
   }
   function waitlistForm() {
     const me = store.get('rv_me', { name: '', phone: '' });
@@ -774,6 +843,37 @@
     if (st === 'on') onbMark('push');
     return changed;
   }
+  // Müşteri: hatırlatma ve "sıran geldi" bildirimi (hesap yok; randevu/sıra anahtarına bağlanır)
+  async function custSubscribe(refs) {
+    if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) {
+      throw new AppError(isIOS && !standalone() ? 'IOS_INSTALL' : 'PUSH_UNSUPPORTED');
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new AppError('PUSH_DENIED');
+    const reg = await swReg();
+    if (!reg) throw new AppError('PUSH_UNSUPPORTED');
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+    const j = sub.toJSON();
+    await api.rpc('cust_push_add', { p_tokens: refs, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+    return j.endpoint;
+  }
+  // Hatırlatma açıksa yeni randevuyu da sessizce bağla
+  async function custAutoAdd(token) {
+    try {
+      if (!store.get('rv_remind', false) || !('Notification' in window) || Notification.permission !== 'granted') return;
+      const reg = await navigator.serviceWorker.getRegistration('./').catch(() => null);
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (!sub) return;
+      const j = sub.toJSON();
+      await api.rpc('cust_push_add', { p_tokens: [token], p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+    } catch { /* hatırlatma olmasa da randevu geçerli */ }
+  }
+  const remindCard = () => (store.get('rv_remind', false)
+    ? '<p class="okc remind-on">✓ Hatırlatma açık: randevundan bir gün ve 2 saat önce telefonuna bildirim gelir.</p>'
+    : `<section class="card remind" id="remind"><p><b>Unutma diye hatırlatalım mı?</b> Randevundan bir gün önce ve 2 saat önce telefonuna bildirim gelsin.</p>
+      <button class="btn" data-act="remind-on" data-v="">Hatırlatma istiyorum</button></section>`);
   function pushHtml() {
     const P = S.push;
     if (!P || !S.my || !S.my.shop) return '';
@@ -833,12 +933,12 @@
     <section class="card"><p class="total">${esc(relDay(dateOf(d.at)))}, ${esc(hm(d.at))}</p>
       <p><b>${esc(s.name)}</b></p><p>${esc(d.staff)}, ${esc(d.svc)} (${d.mins} dk)</p>
       <p>Ödenecek: <b>${TL(d.price)}</b>${d.surge ? ' (yoğun gün farkı dahil)' : ''}</p>
-      <p class="mut">İptal etmen gerekirse <a href="#/randevularim">Randevularım</a> sayfasından yapabilirsin.</p>
+      <p class="mut">Saatini değiştirmen ya da iptal etmen gerekirse <a href="#/randevularim">Randevularım</a> sayfasından yapabilirsin.</p>
       <a class="btn" href="${esc(gcal(`${s.name} randevusu`, d.at, d.mins, [s.address, s.district, s.city].filter(Boolean).join(', ')))}" target="_blank" rel="noopener">Takvimime ekle</a>
       <a class="btn sec" href="${esc(mapsLink(s))}" target="_blank" rel="noopener">Yol tarifi</a>
       <a class="btn sec" href="#/randevularim">Randevularım</a>
       <button class="btn sec" data-act="new-bk" data-v="">Yeni randevu al</button>
-    </section>`;
+    </section>${remindCard()}`;
   }
   function tickHold() {
     const b = S.bk;
@@ -905,6 +1005,7 @@
       <p><b>${esc(relDay(dateOf(a.starts_at)))}, ${esc(hm(a.starts_at))}</b></p>
       <p class="mut">${esc(a.staff_name || '')}, ${esc(a.service_name)}, ${TL(a.price)}</p>
       <div class="acts">
+        ${up.includes(a) && (S.extras || {})[a.token] ? `<button class="sm pri" data-act="move-bk" data-v="${esc(a.token)}">Saati değiştir</button>` : ''}
         ${up.includes(a) ? `<button class="sm" data-act="cancel-bk" data-v="${esc(a.token)}" data-two="1">Randevuyu iptal et</button>` : (S.extras || {})[a.token] ? `<button class="sm pri" data-act="rebook" data-v="${esc(a.token)}">Aynısını tekrar al</button>` : `<a class="sm" href="#/b/${esc(a.shop_slug)}/randevu">Tekrar randevu al</a>`}
         ${a.shop_phone ? `<a class="sm" href="tel:0${esc(a.shop_phone)}">Dükkanı ara</a>` : ''}
       </div>
@@ -920,7 +1021,7 @@
     return `<h1>Randevularım</h1>
       ${g ? `<section class="card loyal" role="status"><p><b>Teşekkürler!</b> ${esc(g.name)} için Google'da da yorum yazar mısın? Dükkanın daha çok kişiye ulaşır.</p>
         <div class="acts"><a class="sm pri" href="${esc(g.url)}" target="_blank" rel="noopener">Google'da yorum yaz</a><button class="sm" data-act="g-dismiss" data-v="">Şimdi değil</button></div></section>` : ''}
-      ${up.length ? `<h2>Yaklaşan</h2><ul class="plain">${up.map(item).join('')}</ul>` : ''}
+      ${up.length ? `<h2>Yaklaşan</h2><ul class="plain">${up.map(item).join('')}</ul>${remindCard()}` : ''}
       ${loyaltyCards()}
       ${past.length ? `<h2>Geçmiş</h2><ul class="plain">${past.map(item).join('')}</ul>` : ''}`;
   }
@@ -1016,7 +1117,7 @@
   async function loadToday() {
     const m = S.my;
     const from = at(addDays(m.day, -6), '00:00').toISOString();
-    const to = at(addDays(m.day, 1), '00:00').toISOString();
+    const to = at(addDays(m.day, 2), '00:00').toISOString();
     const [appts, walkins, waitlist] = await Promise.all([
       api.get('appointments', `shop_id=eq.${m.shop.id}&starts_at=gte.${q(from)}&starts_at=lt.${q(to)}&select=*&order=starts_at`),
       api.get('walkins', `shop_id=eq.${m.shop.id}&select=*&order=created_at`),
@@ -1272,6 +1373,7 @@
         <button class="btn" name="mode" value="queue">Sıraya ekle</button>
       </form></details>` : ''}
     ${!staffMode && m.day === today() && m.walkins.length ? queueHtml() : ''}
+    ${m.day === today() ? tomorrowHtml() : ''}
     ${!staffMode && (m.waitlist || []).length ? waitlistHtml() : ''}
     ${commissionHtml()}
     ${staffMode ? pushHtml() : ''}
@@ -1312,6 +1414,27 @@
         ${a.status === 'confirmed' ? `<a class="sm" data-act="cal-add" data-v="${a.id}" href="${esc(gcal(`${a.customer_name}: ${a.service_name} (${staffName(a.staff_id)})`, a.starts_at, mins, m.shop.name))}" target="_blank" rel="noopener">Takvime ekle</a>` : ''}
       </div></li>`;
   }
+  // Yarınki randevular: tek dokunuşla WhatsApp hatırlatması
+  function tomorrowHtml() {
+    const m = S.my;
+    const tmr = addDays(today(), 1);
+    const list = (m.appts || []).filter((a) => dateOf(a.starts_at) === tmr && a.status === 'confirmed' && a.kind !== 'block' && a.customer_phone
+      && (m.role !== 'staff' || a.staff_id === m.me) && (!m.focus || a.staff_id === m.focus))
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    if (!list.length) return '';
+    const done = store.get('rv_wa_rem', []) || [];
+    const left = list.filter((a) => !done.includes(a.id)).length;
+    const link = shopLink(m.shop.slug);
+    return `<details class="card tmr"${left ? ' open' : ''}><summary><b>Yarınki randevular (${list.length})</b> <span class="mut">${left ? `${left} kişiye hatırlatma gönderilmedi` : 'hepsine hatırlatıldı ✓'}</span></summary>
+      <p class="hint">Online randevu alan ve hatırlatmayı açan müşteriye uygulama kendisi bildirim gönderir. Diğerlerine buradan WhatsApp'la tek dokunuşla hatırlat.</p>
+      <ul class="plain">${list.map((a) => {
+        const first = a.customer_name.split(' ')[0];
+        const text = `Merhaba ${first}, yarın saat ${hm(a.starts_at)}'da ${m.shop.name}'da ${a.service_name} randevun var. Görüşmek üzere! Gelemeyeceksen lütfen haber ver: ${link}`;
+        const ok = done.includes(a.id);
+        return `<li class="row tmr-row"><span><b>${esc(hm(a.starts_at))}</b> ${esc(a.customer_name)} <span class="mut">${esc(staffName(a.staff_id))}</span></span>
+          ${ok ? '<span class="okc">Hatırlatıldı ✓</span>' : `<a class="sm pri" href="${esc(waLink(a.customer_phone, text))}" target="_blank" rel="noopener" data-act="wa-rem" data-v="${a.id}">WhatsApp'la hatırlat</a>`}</li>`;
+      }).join('')}</ul></details>`;
+  }
   function queueHtml() {
     const m = S.my;
     const waitBy = {};
@@ -1320,8 +1443,8 @@
       const wait = waitBy[w.staff_id] || 0;
       waitBy[w.staff_id] = wait + (sv ? sv.duration : 30);
       return `<li class="appt"><div class="row"><b>${i + 1}. ${esc(w.name)}</b><span class="mut">${wait ? `tahmini bekleme ${wait} dk` : 'sıradaki'}</span></div>
-        <p class="mut">${esc(staffName(w.staff_id))}, ${esc(sv ? sv.name : '')}</p>
-        <div class="acts"><button class="sm pri" data-act="seat" data-v="${w.id}">Koltuğa aldım</button><button class="sm" data-act="unqueue" data-v="${w.id}">Sıradan çıkar</button></div></li>`;
+        <p class="mut">${esc(staffName(w.staff_id))}, ${esc(sv ? sv.name : '')}${w.source === 'qr' ? ' <span class="badge">QR ile geldi</span>' : ''}${w.called_at ? ' <span class="badge open">Çağrıldı</span>' : ''}</p>
+        <div class="acts">${w.source === 'qr' && !w.called_at ? `<button class="sm pri" data-act="call-q" data-v="${w.id}">Çağır</button>` : ''}<button class="sm ${w.source === 'qr' && !w.called_at ? '' : 'pri'}" data-act="seat" data-v="${w.id}">Koltuğa aldım</button><button class="sm" data-act="unqueue" data-v="${w.id}">Sıradan çıkar</button></div></li>`;
     }).join('')}</ul></section>`;
   }
   function waitlistHtml() {
@@ -1469,9 +1592,14 @@
   // Berber: Ayarlar
   // ===================================================================
   function drawQr() {
-    const box = $('#qr-box');
-    if (!box || !S.my || !S.my.shop) return;
-    const text = shopLink(S.my.shop.slug);
+    if (!S.my || !S.my.shop) return;
+    drawQrInto('#qr-box', shopLink(S.my.shop.slug), 'Dükkan randevu linkinin QR kodu');
+    drawQrInto('#qr-sira', queueLink(S.my.shop.slug), 'Kapıdan sıraya girme QR kodu');
+  }
+  const queueLink = (slug) => `${custUrl()}#/b/${slug}/sira`;
+  function drawQrInto(sel, text, label) {
+    const box = $(sel);
+    if (!box) return;
     if (typeof window.qrcode !== 'function') { box.innerHTML = '<p class="mut">QR kod için internet bağlantısı gerekiyor.</p>'; setTimeout(() => { if (typeof window.qrcode === 'function') drawQr(); }, 1500); return; }
     try {
       const qr = window.qrcode(0, 'M');
@@ -1480,7 +1608,7 @@
       const n = qr.getModuleCount();
       let p = '';
       for (let r = 0; r < n; r += 1) for (let c = 0; c < n; c += 1) if (qr.isDark(r, c)) p += `M${c + 4} ${r + 4}h1v1h-1z`;
-      box.innerHTML = `<svg class="qr" viewBox="0 0 ${n + 8} ${n + 8}" role="img" aria-label="Dükkan randevu linkinin QR kodu"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
+      box.innerHTML = `<svg class="qr" viewBox="0 0 ${n + 8} ${n + 8}" role="img" aria-label="${esc(label)}"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
     } catch { box.innerHTML = '<p class="mut">QR kod oluşturulamadı.</p>'; }
   }
   // Berberlerin çoğunun sunduğu hizmetler: berber sadece fiyat yazar, boş bıraktığı dükkanda görünmez
@@ -1642,6 +1770,11 @@
       <div class="acts"><button class="sm pri" data-act="copy-link" data-v="">Linki kopyala</button>
       <a class="sm" data-act="share-wa" href="${esc(waLink('', `${s.name} için online randevu: ${link}`))}" target="_blank" rel="noopener">WhatsApp'ta paylaş</a></div>
       <p class="hint">İpucu: Müşterine dükkanını uygulamada "Favori" yapmasını söyle; favori dükkanlar listesinin en başında görünür.</p></section>
+    <section class="card" id="s-sira"><h2 style="margin-top:0">Kapı için sıra QR'ı</h2>
+      <p>Randevusuz gelen müşteri bu QR'ı okutur, adını yazar ve sıraya girer. Telefonunda kaçıncı sırada olduğunu ve yaklaşık bekleme süresini görür. Sen "Çağır" deyince telefonuna "Sıran geldi" bildirimi gider; müşteri dışarıda çay içip bekleyebilir.</p>
+      <p class="linkbox" id="queue-link">${esc(queueLink(s.slug))}</p><div id="qr-sira"></div>
+      <div class="acts"><button class="sm pri" data-act="print-qr" data-v="">QR'ı yazdır</button></div>
+      <p class="hint">Yazdırıp kapıya, aynaya ya da bekleme koltuğunun yanına as. Sıraya girenler Randevular ekranındaki <b>Sıra</b> bölümünde görünür.</p></section>
     ${pushHtml()}
     ${calHtml()}
 
@@ -1769,6 +1902,7 @@
       return bookHtml(r);
     },
     async mine() { await loadMine(); return mineHtml(); },
+    async queue(r) { await loadQueue(r); return siraHtml(); },
     async barber(r, force) {
       if (r.tab === 'sifre') return api.session ? passwordHtml() : authHtml();
       if (!api.session) return authHtml();
@@ -1792,6 +1926,7 @@
     shop: (r) => shopHtml(r),
     book: (r) => bookHtml(r),
     mine: () => mineHtml(),
+    queue: () => siraHtml(),
     barber: (r) => {
       if (r.tab === 'sifre') return passwordHtml();
       if (!api.session) return authHtml();
@@ -1918,6 +2053,59 @@
       }
     }),
     'new-bk': () => { S.bk.slug = null; render({ force: true }); },
+    'wa-rem': (el) => {
+      const done = store.get('rv_wa_rem', []) || [];
+      if (!done.includes(el.dataset.v)) store.set('rv_wa_rem', [el.dataset.v, ...done].slice(0, 300));
+      setTimeout(redraw, 400);
+    },
+    'call-q': (btn) => busy(btn, async () => {
+      const w = S.my.walkins.find((x) => x.id === btn.dataset.v);
+      await api.patch('walkins', `id=eq.${btn.dataset.v}`, { called_at: new Date().toISOString() });
+      await refreshMy('day');
+      toast(`${w ? w.name : 'Müşteri'} çağrıldı; telefonuna bildirim gitti.`);
+    }),
+    'print-qr': () => {
+      const svg = $('#qr-sira svg');
+      if (!svg) { toast('QR kod henüz hazır değil.', true); return; }
+      const w = window.open('', '_blank');
+      if (!w) { toast('Yazdırma penceresi açılamadı.', true); return; }
+      w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Sıra QR</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:40px}svg{width:70vmin;height:70vmin}h1{font-size:44px;margin:0 0 8px}p{font-size:22px;margin:6px 0}</style></head><body><h1>${esc(S.my.shop.name)}</h1><p><b>Randevusuz mu geldin?</b></p><p>QR'ı okut, adını yaz, sıraya gir.</p>${svg.outerHTML}<p>Sıran gelince telefonuna bildirim gelir.</p><p style="color:#666;font-size:16px">Bi Koltuk</p><script>setTimeout(()=>print(),300)<\/script></body></html>`);
+      w.document.close();
+    },
+    'q-push': (btn) => busy(btn, async () => {
+      const mine = store.get('rv_queue', null);
+      if (!mine) return;
+      await custSubscribe([mine.token]);
+      store.set('rv_qpush', mine.token);
+      redraw();
+      toast('Sıran gelince bildirim gelecek.');
+    }),
+    'q-leave': (btn) => {
+      if (!twoStep(btn)) return;
+      busy(btn, async () => {
+        const mine = store.get('rv_queue', null);
+        if (mine) await api.rpc('leave_queue', { p_token: mine.token });
+        store.del('rv_queue');
+        await render({ force: true });
+        toast('Sıradan çıktın.');
+      });
+    },
+    'remind-on': (btn) => busy(btn, async () => {
+      const refs = tokens().map((x) => x.token).slice(0, 20);
+      await custSubscribe(refs);
+      store.set('rv_remind', true);
+      track('hatirlatma_acildi');
+      redraw();
+      toast('Hatırlatma açık. Randevundan bir gün ve 2 saat önce bildirim gelecek.');
+    }),
+    'move-bk': (btn) => {
+      const a = (S.mine || []).find((x) => x.token === btn.dataset.v);
+      const x = (S.extras || {})[btn.dataset.v];
+      if (!a || !x) return;
+      resetBooking(x.shop_slug);
+      Object.assign(S.bk, { staff: x.staff_id, svcs: x.service_ids && x.service_ids.length ? x.service_ids : [x.service_id], resched: { token: a.token, at: a.starts_at } });
+      go(`#/b/${x.shop_slug}/randevu`);
+    },
     rebook: (btn) => {
       const x = (S.extras || {})[btn.dataset.v];
       if (!x) return;
@@ -2180,6 +2368,7 @@
       store.set('rv_notes', notes);
       if (d.remember) store.set('rv_me', { name: d.name.trim(), phone }); else store.del('rv_me');
       store.set('rv_tokens', [{ token: res.token, slug: shop.slug, at: res.starts_at }, ...tokens()].slice(0, 50));
+      custAutoAdd(res.token);
       const st = staff.find((x) => x.id === b.staff);
       const pk = picked(services);
       b.done = { at: res.starts_at, price: res.price, surge: res.surge, staff: st ? st.name : '', svc: pk.name, mins: pk.mins || 30 };
@@ -2190,6 +2379,33 @@
       after(S.route);
       window.scrollTo(0, 0);
       void form;
+    },
+    async queue(d) {
+      const name = String(d.name || '').trim();
+      if (name.length < 2) throw new AppError('NAME_INVALID');
+      const phone = d.phone ? normPhone(d.phone) : '';
+      if (d.phone && !phone) throw new AppError('PHONE_INVALID');
+      const res = await api.rpc('join_queue', { p_slug: S.q.slug, p_staff: d.staff || null, p_service: d.service, p_name: name, p_phone: phone || '' });
+      store.set('rv_queue', { token: res.token, slug: S.q.slug });
+      store.set('rv_me', { name, phone: phone || (store.get('rv_me', {}) || {}).phone || '' });
+      await render({ force: true });
+      toast(res.again ? 'Zaten sıradaydın, yerini gösteriyorum.' : 'Sıraya girdin.');
+    },
+    async move() {
+      const b = S.bk;
+      if (!b.hold || !b.resched) throw new AppError('HOLD_EXPIRED');
+      const { staff, services } = S.shops[b.slug];
+      const res = await api.rpc('reschedule_booking', { p_token: b.resched.token, p_hold: b.hold.id });
+      store.set('rv_tokens', tokens().map((t) => (t.token === b.resched.token ? { ...t, at: res.starts_at } : t)));
+      const st = staff.find((x) => x.id === b.staff);
+      const pk = picked(services);
+      b.done = { moved: true, at: res.starts_at, old: res.old_starts_at, staff: st ? st.name : '', svc: pk.name };
+      b.hold = null; b.slot = null; b.slots = null; b.resched = null;
+      S.mine = null;
+      clearInterval(tickHold.t);
+      paint(VIEWS_SYNC.book(S.route), { focus: true });
+      after(S.route);
+      window.scrollTo(0, 0);
     },
     async waitlist(d) {
       const b = S.bk;
