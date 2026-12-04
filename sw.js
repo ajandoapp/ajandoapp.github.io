@@ -1,6 +1,6 @@
 // Uygulama kabuğunu önbelleğe alır. Önce ağ: yeni sürüm her zaman hemen gelir; internet yoksa önbellek.
-const CACHE = 'bikoltuk-v17';
-const SHELL = ['./', './index.html', './app.css', './app.js', './config.js', './manifest.webmanifest',
+const CACHE = 'bikoltuk-v18';
+const SHELL = ['./', './index.html', './app.css', './app.js', './config.js', './izleme.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './gizlilik.html', './hesap-silme.html',
   './isletme/', './isletme/index.html', './isletme/manifest.webmanifest', './icons/isletme-icon-192.png', './icons/isletme-icon-512.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'];

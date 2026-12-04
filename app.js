@@ -301,7 +301,18 @@
     clearTimeout(toast.t);
     toast.t = setTimeout(() => t.classList.remove('on'), bad ? 5000 : 3200);
   }
-  const fail = (e) => { if (!(e instanceof AppError)) console.error(e); toast(msgOf(e), true); };
+  // Beklenmedik hataları hata takibine bildir (kullanıcı hataları ve bağlantı kopması hariç)
+  const QUIET = ['NETWORK', 'SLOT_TAKEN', 'HOLD_EXPIRED', 'BAD_LOGIN', 'EMAIL_TAKEN', 'WEAK_PASSWORD', 'EMAIL_NOT_CONFIRMED', 'RATE', 'AUTH', 'NOSHOW_BLOCKED', 'INVITE_INVALID', 'DUPLICATE'];
+  const report = (e, where) => {
+    try {
+      if (!window.Sentry || !Sentry.captureException) return;
+      if (e instanceof AppError) {
+        if (QUIET.includes(e.code) || MSG[e.code] && !['UNKNOWN', 'SETUP_MISSING', 'FORBIDDEN', 'NOT_ALLOWED'].includes(e.code)) return;
+        Sentry.captureMessage(`${e.code}: ${where || ''}`, { level: 'warning', tags: { kod: e.code, yer: where || '' }, extra: { sunucu: e.data && (e.data.message || e.data.code) } });
+      } else Sentry.captureException(e, { tags: { yer: where || '' } });
+    } catch { /* takip çalışmazsa uygulamayı etkilemesin */ }
+  };
+  const fail = (e) => { if (!(e instanceof AppError)) console.error(e); report(e, S.route && S.route.name); toast(msgOf(e), true); };
 
   function paint(html, { focus = false } = {}) {
     const ae = document.activeElement;
@@ -378,6 +389,7 @@
     } catch (e) {
       clearTimeout(slow);
       if (my !== seq) return;
+      report(e, `ekran:${r.name}${r.tab ? `/${r.tab}` : ''}`);
       if (quiet) return; // arka plan eşitlemesi hata verirse ekrandakini bozma
       if (e.code === 'AUTH' && r.name === 'barber') { S.my = null; paint(authHtml(), { focus: true }); return; }
       // Süresi dolmuş berber oturumu müşteri sayfalarını bozmasın: oturumsuz bir kez daha dene
@@ -395,7 +407,7 @@
     if (fresh && cur) cur.innerHTML = fresh.innerHTML;
   }
   // Veri değişmeden yeniden çiz
-  function redraw() { try { paint(VIEWS_SYNC[S.route.name](S.route)); after(S.route); } catch (e) { paint(errorBox(e)); } }
+  function redraw() { try { paint(VIEWS_SYNC[S.route.name](S.route)); after(S.route); } catch (e) { report(e, `cizim:${S.route.name}`); paint(errorBox(e)); } }
 
   // Harita (Leaflet + OpenStreetMap), sadece "Harita" seçilince yüklenir
   function loadAsset(tag, attrs) {
