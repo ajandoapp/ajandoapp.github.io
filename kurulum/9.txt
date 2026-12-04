@@ -1,0 +1,35 @@
+do $$
+declare r record;
+begin
+for r in select p.oid::regprocedure as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname in ('appointment_card', 'calendar_link', 'calendar_reset',
+'admin_review_shop', 'admin_shops', 'staff_invite', 'claim_staff', 'delete_my_account')
+loop
+execute format('revoke execute on function %s from public, anon', r.f);
+execute format('grant execute on function %s to authenticated', r.f);
+end loop;
+for r in select p.oid::regprocedure as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname in ('norm_phone', 'tr_money', 'tr_phone', 'ics_esc', 'ics_fold', 'tr_date')
+loop
+execute format('alter function %s set search_path = public', r.f);
+end loop;
+end $$;
+alter policy shops_insert on public.shops with check (owner_id = (select auth.uid()));
+alter policy shops_read on public.shops using (is_active or owner_id = (select auth.uid()));
+alter policy shops_update on public.shops using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
+alter policy services_read on public.services using (exists (select 1 from public.shops s where s.id = services.shop_id and (s.is_active or s.owner_id = (select auth.uid()))));
+alter policy staff_read on public.staff using (exists (select 1 from public.shops s where s.id = staff.shop_id and (s.is_active or s.owner_id = (select auth.uid()))));
+alter policy staff_accounts_read on public.staff_accounts using (public.is_my_shop(shop_id) or user_id = (select auth.uid()));
+create index if not exists appointments_service_idx on public.appointments(service_id);
+create index if not exists calendar_feeds_staff_idx on public.calendar_feeds(staff_id);
+create index if not exists closures_staff_idx on public.closures(staff_id);
+create index if not exists holds_service_idx on public.holds(service_id);
+create index if not exists holds_shop_idx on public.holds(shop_id);
+create index if not exists staff_accounts_shop_idx on public.staff_accounts(shop_id);
+create index if not exists waitlist_service_idx on public.waitlist(service_id);
+create index if not exists waitlist_staff_idx on public.waitlist(staff_id);
+create index if not exists walkins_service_idx on public.walkins(service_id);
+create index if not exists walkins_shop_idx on public.walkins(shop_id);
+create index if not exists walkins_staff_idx on public.walkins(staff_id);
+notify pgrst, 'reload schema';
+select 'Bölüm 9 tamam: güvenlik ve hız düzeltmeleri' as sonuc;
