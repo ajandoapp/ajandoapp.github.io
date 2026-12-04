@@ -36,3 +36,38 @@
   });
   Sentry.setTag('uygulama', app);
 })();
+
+/* Kullanım ölçümü (PostHog, AB sunucusu). Sadece canlı sitede çalışır.
+   Çerez ve telefon hafızası kullanılmaz, ekran kaydı yok, ekrandaki yazılar (isimler, telefonlar) gönderilmez. */
+(function () {
+  if (location.hostname !== 'bikoltuk.github.io' || navigator.doNotTrack === '1') return;
+  var s = document.createElement('script');
+  s.src = 'https://eu-assets.i.posthog.com/static/array.js';
+  s.async = true;
+  s.crossOrigin = 'anonymous';
+  s.onload = function () {
+    if (!window.posthog || !posthog.init) return;
+    var safeUrl = function (u) { return typeof u === 'string' ? u.replace(/([#&?](access_token|refresh_token|token|t|apikey|code)=)[^&#]*/gi, '$1x').replace(/#(access_token|error)=.*$/i, '#giris') : u; };
+    posthog.init('phc_BMRjfN8663DM4kjRDGiB9MkPSCMkGW5tzNMgxeePdVaP', {
+      api_host: 'https://eu.i.posthog.com',
+      cookieless_mode: 'always',
+      person_profiles: 'identified_only',
+      capture_pageview: false,
+      capture_pageleave: true,
+      autocapture: { dom_event_allowlist: ['click', 'submit'], element_allowlist: ['a', 'button', 'form', 'select'] },
+      mask_all_text: true,
+      mask_all_element_attributes: true,
+      disable_session_recording: true,
+      disable_surveys: true,
+      capture_dead_clicks: false,
+      before_send: function (ev) {
+        if (!ev || !ev.properties) return ev;
+        ['$current_url', '$referrer', '$initial_current_url', '$pathname'].forEach(function (k) { if (ev.properties[k]) ev.properties[k] = safeUrl(ev.properties[k]); });
+        ev.properties.uygulama = document.documentElement.dataset.app === 'isletme' ? 'isletme' : 'musteri';
+        return ev;
+      }
+    });
+    window.dispatchEvent(new Event('olcum-hazir'));
+  };
+  document.head.appendChild(s);
+})();

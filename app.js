@@ -312,6 +312,18 @@
       } else Sentry.captureException(e, { tags: { yer: where || '' } });
     } catch { /* takip çalışmazsa uygulamayı etkilemesin */ }
   };
+  // Kullanım ölçümü: sadece ekran adı ve olay adı gider, formdaki bilgiler gitmez
+  const FORM_EVENTS = { confirm: 'randevu_onaylandi', signup: 'berber_kayit', login: 'berber_giris', onboard: 'dukkan_olusturuldu', quick: 'berber_randevu_ekledi', 'add-appt': 'berber_randevu_ekledi', 'price-list': 'fiyat_listesi_kaydedildi', review: 'yorum_yazildi', waitlist: 'bekleme_listesi', 'staff-add': 'usta_eklendi', claim: 'usta_hesap_baglandi' };
+  const track = (ev, props) => { try { if (window.posthog && posthog.__loaded) posthog.capture(ev, props || {}); } catch { /* ölçüm çalışmazsa uygulamayı etkilemesin */ } };
+  let lastPv = '';
+  const pageview = (r) => {
+    if (!r) return;
+    const key = `${r.name}/${r.tab || ''}/${r.slug || ''}/${r.step || ''}`;
+    if (key === lastPv || !(window.posthog && posthog.__loaded)) return;
+    lastPv = key;
+    track('$pageview', { ekran: r.name, sekme: r.tab || null, adim: r.step || null });
+  };
+  window.addEventListener('olcum-hazir', () => pageview(S.route));
   const fail = (e) => { if (!(e instanceof AppError)) console.error(e); report(e, S.route && S.route.name); toast(msgOf(e), true); };
 
   function paint(html, { focus = false } = {}) {
@@ -443,6 +455,7 @@
     if (pts.length > 1) map.fitBounds(pts.map((x) => [x.lat, x.lng]), { padding: [24, 24] });
   }
   function after(r) {
+    pageview(r);
     if (BIZ) bizNav(r);
     if (S.scrollTo && r.name === 'barber' && r.tab === 'ayarlar') {
       const el = document.getElementById(S.scrollTo);
@@ -877,7 +890,7 @@
     : `<form data-form="${t}" class="card" novalidate>
       <label for="a-email">E-posta</label><input id="a-email" name="email" type="email" required autocomplete="email">
       <label for="a-pass">Şifre</label><input id="a-pass" name="password" type="password" required minlength="8" autocomplete="${t === 'signup' ? 'new-password' : 'current-password'}">
-      ${t === 'signup' ? '<p class="hint">En az 8 karakter. Kayıt olarak <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">gizlilik politikasını</a> okuduğunu kabul edersin.</p>' : ''}
+      ${t === 'signup' ? `<p class="hint">En az 8 karakter. Kayıt olarak <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">gizlilik politikasını</a> okuduğunu kabul edersin.</p>` : ''}
       <button class="btn">${t === 'signup' ? 'Hesap oluştur' : 'Giriş yap'}</button>
       ${t === 'login' ? '<button type="button" class="lnk" data-act="auth-tab" data-v="reset">Şifremi unuttum</button>' : ''}
     </form>`}`;
@@ -2472,7 +2485,8 @@
     ev.preventDefault();
     const d = Object.fromEntries(new FormData(form));
     const btn = ev.submitter || form.querySelector('button:not([type="button"])');
-    busy(btn || form, () => fn(d, form, ev.submitter));
+    const name = form.dataset.form;
+    busy(btn || form, async () => { await fn(d, form, ev.submitter); track(FORM_EVENTS[name] || `form_${name}`); });
   });
   document.addEventListener('change', (ev) => {
     const t = ev.target;
