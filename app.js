@@ -780,7 +780,16 @@
     const who = isStaff() ? 'Sana online randevu gelince ya da müşterin iptal edince' : 'Dükkanına online randevu gelince ya da müşteri iptal edince';
     const body = {
       on: `<p class="okc"><b>✓ Bu telefonda açık.</b> ${who} telefonun bildirim verir.</p>
-        <div class="acts"><button class="sm" data-act="push-test">Deneme bildirimi gönder</button><button class="sm" data-act="push-off" data-two="1">Bu telefonda kapat</button></div>`,
+        <div class="acts"><button class="sm" data-act="push-test">Deneme bildirimi gönder</button><button class="sm" data-act="push-off" data-two="1">Bu telefonda kapat</button></div>
+        <details class="svc-edit"><summary>Bildirim sessiz mi geliyor?</summary>
+          <p class="hint">Android bazen site bildirimlerini sessize alır. Bir kere şunu yap:</p>
+          <ol class="hint">
+            <li>Gelen bildirimi <b>basılı tut</b> (ya da sola kaydırıp ⚙ dişliye dokun).</li>
+            <li><b>Varsayılan / Sesli</b> seçeneğini seç. Xiaomi'de "Ses" ve "Kayan bildirim", Samsung'da "Uyarı ver" ve "Açılır pencere olarak göster" seçeneklerini aç.</li>
+            <li>Telefonun sessizde değilse bundan sonra randevu bildirimi sesli ve ekranın üstünde gelir.</li>
+          </ol>
+          <p class="hint">Bulamazsan: <b>Ayarlar → Uygulamalar → Chrome → Bildirimler → Siteler</b> (ya da bikoltuk.github.io) → ses ve açılır pencereyi aç.</p>
+        </details>`,
       off: `<p>${who} telefonuna anında bildirim gelsin. Uygulama kapalıyken de çalışır.</p>
         <div class="acts"><button class="btn" data-act="push-on">Bu telefonda bildirimleri aç</button></div>
         <p class="hint">Telefon "bildirim göndermesine izin verilsin mi?" diye sorunca <b>İzin ver</b> de. Her telefonda ayrı açılır.</p>`,
