@@ -456,6 +456,7 @@
   }
   function after(r) {
     pageview(r);
+    if (r.name === 'barber' && S.my && S.my.shop && !S.pushAsked) { S.pushAsked = true; pushRefresh().then((c) => { if (c) redraw(); }).catch(() => {}); }
     if (BIZ) bizNav(r);
     if (S.scrollTo && r.name === 'barber' && r.tab === 'ayarlar') {
       const el = document.getElementById(S.scrollTo);
@@ -746,6 +747,49 @@
     const en = new Date(st.getTime() + mins * 60000);
     return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${q(title)}&dates=${f(st)}/${f(en)}&location=${q(loc)}${details ? `&details=${q(details)}` : ''}`;
   };
+  // Anında bildirim (web push)
+  const VAPID = 'BHN8U2X2JqGb5q9mNbE9Z0xUYKEKRUWrSQm4qnhHykUXoBJfnLsgeLP-hvJQfEaqfPKSwA86CbgvTPRXn5QinLU';
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const b64u = (str) => { const p = '='.repeat((4 - (str.length % 4)) % 4); const raw = atob((str + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+  async function swReg() {
+    if (!('serviceWorker' in navigator)) return null;
+    let reg = await navigator.serviceWorker.getRegistration(`${ROOT}`).catch(() => null);
+    if (!reg) reg = await navigator.serviceWorker.register(`${ROOT}sw.js`, { scope: ROOT || './' }).catch(() => null);
+    return reg;
+  }
+  async function pushRefresh() {
+    const ok = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    let st = 'off';
+    let endpoint = null;
+    if (!ok) st = isIOS && !standalone() ? 'ios-install' : 'unsupported';
+    else if (Notification.permission === 'denied') st = 'denied';
+    else {
+      const reg = await navigator.serviceWorker.getRegistration(`${ROOT}`).catch(() => null);
+      const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription().catch(() => null) : null;
+      if (sub && Notification.permission === 'granted' && onbGet().push) { st = 'on'; endpoint = sub.endpoint; }
+    }
+    const changed = !S.push || S.push.state !== st;
+    S.push = { state: st, endpoint };
+    if (st === 'on') onbMark('push');
+    return changed;
+  }
+  function pushHtml() {
+    const P = S.push;
+    if (!P || !S.my || !S.my.shop) return '';
+    const who = isStaff() ? 'Sana online randevu gelince ya da müşterin iptal edince' : 'Dükkanına online randevu gelince ya da müşteri iptal edince';
+    const body = {
+      on: `<p class="okc"><b>✓ Bu telefonda açık.</b> ${who} telefonun bildirim verir.</p>
+        <div class="acts"><button class="sm" data-act="push-test">Deneme bildirimi gönder</button><button class="sm" data-act="push-off" data-two="1">Bu telefonda kapat</button></div>`,
+      off: `<p>${who} telefonuna anında bildirim gelsin. Uygulama kapalıyken de çalışır.</p>
+        <div class="acts"><button class="btn" data-act="push-on">Bu telefonda bildirimleri aç</button></div>
+        <p class="hint">Telefon "bildirim göndermesine izin verilsin mi?" diye sorunca <b>İzin ver</b> de. Her telefonda ayrı açılır.</p>`,
+      denied: '<p class="hot">Bu telefonda bildirim izni kapalı.</p><p class="hint">Telefonun <b>Ayarlar → Uygulamalar → Chrome (ya da Bi Koltuk İşletme) → Bildirimler</b> kısmından izin ver, sonra bu sayfayı yenile.</p>',
+      'ios-install': '<p>iPhone\'da bildirim için uygulamanın ana ekranda olması gerekiyor.</p><p class="hint">Safari\'de <b>Paylaş → Ana Ekrana Ekle</b> de, sonra Bi Koltuk İşletme\'yi ana ekrandaki simgeden aç ve buraya dön.</p>',
+      unsupported: '<p class="mut">Bu tarayıcı bildirimleri desteklemiyor. Android\'de Chrome ile, iPhone\'da ana ekrana eklenmiş uygulamayla açılır.</p>',
+    }[P.state] || '';
+    return `<section class="card" id="s-push"><h2 style="margin-top:0">Anında bildirim</h2>${body}</section>`;
+  }
   // Takvim aboneliği linkleri (gizli anahtarla, giriş gerektirmez)
   const calUrls = (tok) => {
     const https = `${api.base}/rest/v1/rpc/calendar_feed?t=${tok}&apikey=${encodeURIComponent(api.key)}`;
@@ -1056,6 +1100,7 @@
       ['s-hours', 'Çalışma saatlerini kontrol et', 'Kapalı günleri ve öğle arasını ayarla.', !!o.hours],
       ['s-link', 'Linkini ve QR kodunu paylaş', 'Instagram biyografi, WhatsApp durumu, aynanın yanına QR.', !!o.link],
     ];
+    if (S.push && S.push.state !== 'unsupported') steps.push(['s-push', 'Bildirimleri aç', 'Yeni online randevu gelince telefonun çalsın.', S.push.state === 'on']);
     const done = steps.filter((x) => x[3]).length;
     if (done === steps.length) return '';
     return `<section class="card onb" aria-labelledby="onb-h"><div class="row"><h2 id="onb-h" style="margin:0">İlk adımlar</h2><span class="mut">${done}/${steps.length}</span></div>
@@ -1220,6 +1265,7 @@
     ${!staffMode && m.day === today() && m.walkins.length ? queueHtml() : ''}
     ${!staffMode && (m.waitlist || []).length ? waitlistHtml() : ''}
     ${commissionHtml()}
+    ${staffMode ? pushHtml() : ''}
     ${staffMode ? calHtml() : ''}
     ${staffMode ? `<section class="card"><p class="mut">${esc((api.session && api.session.user && api.session.user.email) || '')}</p><button class="btn sec" data-act="logout" data-v="">Çıkış yap</button></section>` : ''}`;
   }
@@ -1587,6 +1633,7 @@
       <div class="acts"><button class="sm pri" data-act="copy-link" data-v="">Linki kopyala</button>
       <a class="sm" data-act="share-wa" href="${esc(waLink('', `${s.name} için online randevu: ${link}`))}" target="_blank" rel="noopener">WhatsApp'ta paylaş</a></div>
       <p class="hint">İpucu: Müşterine dükkanını uygulamada "Favori" yapmasını söyle; favori dükkanlar listesinin en başında görünür.</p></section>
+    ${pushHtml()}
     ${calHtml()}
 
     <section class="card" id="s-contact"><h2 style="margin-top:0">Doğrulama bilgilerin</h2>
@@ -1956,6 +2003,38 @@
     unqueue: (btn) => busy(btn, async () => { await api.del('walkins', `id=eq.${btn.dataset.v}`); await refreshMy('day'); }),
     'wl-notify': (el) => { api.patch('waitlist', `id=eq.${el.dataset.v}`, { status: 'notified' }).then(() => refreshMy('day')).catch(() => {}); },
     'wl-del': (btn) => busy(btn, async () => { await api.del('waitlist', `id=eq.${btn.dataset.v}`); await refreshMy('day'); }),
+    'push-on': (btn) => busy(btn, async () => {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { S.push = { state: perm === 'denied' ? 'denied' : 'off' }; redraw(); toast('Bildirime izin verilmedi.', true); return; }
+      const reg = await swReg();
+      if (!reg) { toast('Bildirim bu tarayıcıda açılamadı.', true); return; }
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+      const j = sub.toJSON();
+      await api.rpc('push_subscribe', { p_shop: S.my.shop.id, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+      onbMark('push');
+      S.push = { state: 'on', endpoint: j.endpoint };
+      track('bildirim_acildi');
+      redraw();
+      toast('Bildirimler açıldı. Deneme bildirimi gönderebilirsin.');
+    }),
+    'push-test': (btn) => busy(btn, async () => {
+      await api.rpc('push_test', { p_endpoint: S.push.endpoint });
+      toast('Deneme bildirimi gönderildi; birkaç saniye içinde gelir.');
+    }),
+    'push-off': (btn) => {
+      if (!twoStep(btn)) return;
+      busy(btn, async () => {
+        const reg = await swReg();
+        const sub = reg && await reg.pushManager.getSubscription();
+        if (sub) { await api.rpc('push_unsubscribe', { p_endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+        const o = onbGet(); delete o.push; store.set(onbKey(), o);
+        S.push = { state: 'off' };
+        redraw();
+        toast('Bu telefonda bildirimler kapatıldı.');
+      });
+    },
     'goto-set': (btn) => {
       S.scrollTo = btn.dataset.v;
       if (S.route && S.route.tab === 'ayarlar') { after(S.route); return; }

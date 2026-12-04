@@ -1,5 +1,5 @@
 // Uygulama kabuğunu önbelleğe alır. Önce ağ: yeni sürüm her zaman hemen gelir; internet yoksa önbellek.
-const CACHE = 'bikoltuk-v19';
+const CACHE = 'bikoltuk-v20';
 const SHELL = ['./', './index.html', './app.css', './app.js', './config.js', './izleme.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './gizlilik.html', './hesap-silme.html',
   './isletme/', './isletme/index.html', './isletme/manifest.webmanifest', './icons/isletme-icon-192.png', './icons/isletme-icon-512.png'];
@@ -41,4 +41,28 @@ self.addEventListener('fetch', (e) => {
       return res;
     })));
   }
+});
+
+// Anında bildirim: yeni online randevu / iptal
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Bi Koltuk İşletme', {
+    body: d.body || '',
+    tag: d.tag || 'bikoltuk',
+    icon: './icons/isletme-icon-192.png',
+    badge: './icons/isletme-icon-192.png',
+    lang: 'tr',
+    renotify: true,
+    data: { url: d.url || './isletme/#/berber' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL((e.notification.data && e.notification.data.url) || './isletme/#/berber', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.includes('/isletme/'));
+    if (open) { open.focus(); return open.navigate ? open.navigate(target).catch(() => {}) : undefined; }
+    return self.clients.openWindow(target);
+  }));
 });

@@ -734,3 +734,125 @@ create index if not exists walkins_shop_idx on public.walkins(shop_id);
 create index if not exists walkins_staff_idx on public.walkins(staff_id);
 notify pgrst, 'reload schema';
 select 'Bölüm 9 tamam: güvenlik ve hız düzeltmeleri' as sonuc;
+do $$ begin create extension if not exists pg_net; exception when others then raise notice 'pg_net yok (yerel test)'; end $$;
+create table if not exists public.push_subs (
+id         uuid primary key default gen_random_uuid(),
+user_id    uuid not null references auth.users(id) on delete cascade,
+shop_id    uuid not null references public.shops(id) on delete cascade,
+staff_id   uuid references public.staff(id) on delete cascade,
+endpoint   text not null unique check (endpoint ~ '^https://' and char_length(endpoint) <= 1000),
+p256dh     text not null check (char_length(p256dh) <= 200),
+auth       text not null check (char_length(auth) <= 100),
+created_at timestamptz not null default now()
+);
+create index if not exists push_subs_shop_idx on public.push_subs(shop_id);
+create index if not exists push_subs_user_idx on public.push_subs(user_id);
+create index if not exists push_subs_staff_idx on public.push_subs(staff_id);
+alter table public.push_subs enable row level security;
+revoke all on public.push_subs from anon, authenticated;
+create or replace function public.bk_secret(p_name text) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare v text;
+begin
+begin
+execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1' into v using p_name;
+exception when others then v := null;
+end;
+return v;
+end $$;
+revoke execute on function public.bk_secret(text) from public, anon, authenticated;
+create or replace function public.push_send(p_subs jsonb, p_title text, p_body text, p_url text, p_tag text)
+returns boolean language plpgsql volatile security definer set search_path = public as $$
+declare u text := public.bk_secret('bk_push_url'); pub text := public.bk_secret('bk_vapid_public'); priv text := public.bk_secret('bk_vapid_private');
+begin
+if p_subs is null or jsonb_array_length(p_subs) = 0 or u is null or pub is null or priv is null then return false; end if;
+execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 8000)'
+using u,
+jsonb_build_object('subs', p_subs, 'title', p_title, 'body', p_body, 'url', p_url, 'tag', p_tag,
+'vapid', jsonb_build_object('publicKey', pub, 'privateKey', priv, 'subject', 'mailto:alperen.gs.ceylan@gmail.com')),
+jsonb_build_object('Content-Type', 'application/json');
+return true;
+exception when others then
+return false;
+end $$;
+revoke execute on function public.push_send(jsonb, text, text, text, text) from public, anon, authenticated;
+create or replace function public.push_when(t timestamptz) returns text language sql stable set search_path = public as $$
+select case (t at time zone 'Europe/Istanbul')::date - (now() at time zone 'Europe/Istanbul')::date
+when 0 then 'Bugün' when 1 then 'Yarın'
+else to_char(t at time zone 'Europe/Istanbul', 'FMDD') || ' ' ||
+(array['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'])[extract(month from t at time zone 'Europe/Istanbul')::int]
+end || ' ' || to_char(t at time zone 'Europe/Istanbul', 'HH24:MI')
+$$;
+create or replace function public.appt_push() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare subs jsonb; st text; kind text; first text;
+begin
+begin
+if new.kind is distinct from 'appointment' or new.source <> 'web' then return new; end if;
+if tg_op = 'INSERT' and new.status = 'confirmed' then kind := 'yeni';
+elsif tg_op = 'UPDATE' and old.status = 'confirmed' and new.status = 'cancelled' and auth.uid() is null then kind := 'iptal';
+else return new; end if;
+select jsonb_agg(jsonb_build_object('endpoint', p.endpoint, 'keys', jsonb_build_object('p256dh', p.p256dh, 'auth', p.auth)))
+into subs from push_subs p
+where p.shop_id = new.shop_id and (p.staff_id is null or p.staff_id = new.staff_id);
+if subs is null then return new; end if;
+select name into st from staff where id = new.staff_id;
+first := split_part(btrim(new.customer_name), ' ', 1);
+perform public.push_send(subs,
+case kind when 'yeni' then 'Yeni randevu: ' || first else 'İptal: ' || first end,
+push_when(new.starts_at) || ' · ' || new.service_name || ' · ' || coalesce(st, ''),
+'/isletme/#/berber',
+kind || '-' || new.id);
+exception when others then
+null;
+end;
+return new;
+end $$;
+drop trigger if exists appt_push on public.appointments;
+create trigger appt_push after insert or update of status on public.appointments
+for each row execute function public.appt_push();
+create or replace function public.push_subscribe(p_shop uuid, p_endpoint text, p_p256dh text, p_auth text)
+returns text language plpgsql volatile security definer set search_path = public as $$
+declare sid uuid;
+begin
+if auth.uid() is null then raise exception 'NOT_ALLOWED'; end if;
+if public.is_my_shop(p_shop) then sid := null;
+else
+select s.id into sid from staff s where s.shop_id = p_shop and s.id in (select public.my_staff_ids()) limit 1;
+if sid is null then raise exception 'NOT_ALLOWED'; end if;
+end if;
+insert into push_subs (user_id, shop_id, staff_id, endpoint, p256dh, auth)
+values (auth.uid(), p_shop, sid, p_endpoint, p_p256dh, p_auth)
+on conflict (endpoint) do update set user_id = excluded.user_id, shop_id = excluded.shop_id,
+staff_id = excluded.staff_id, p256dh = excluded.p256dh, auth = excluded.auth, created_at = now();
+return 'ok';
+end $$;
+create or replace function public.push_unsubscribe(p_endpoint text) returns void
+language sql volatile security definer set search_path = public as $$
+delete from push_subs where endpoint = p_endpoint and user_id = auth.uid();
+$$;
+create or replace function public.push_test(p_endpoint text) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare subs jsonb;
+begin
+select jsonb_agg(jsonb_build_object('endpoint', p.endpoint, 'keys', jsonb_build_object('p256dh', p.p256dh, 'auth', p.auth)))
+into subs from push_subs p where p.endpoint = p_endpoint and p.user_id = auth.uid();
+if subs is null then raise exception 'NOT_ALLOWED'; end if;
+return public.push_send(subs, 'Bi Koltuk İşletme', 'Bildirimler açık. Yeni online randevular buraya gelecek.', '/isletme/#/berber', 'deneme');
+end $$;
+create or replace function public.push_gone(p_proof text, p_endpoints text[]) returns int
+language plpgsql volatile security definer set search_path = public as $$
+declare n int;
+begin
+if p_proof is null or p_proof is distinct from public.bk_secret('bk_vapid_private') then raise exception 'NOT_ALLOWED'; end if;
+delete from push_subs where endpoint = any(p_endpoints);
+get diagnostics n = row_count;
+return n;
+end $$;
+revoke execute on function public.push_subscribe(uuid, text, text, text), public.push_unsubscribe(text), public.push_test(text) from public, anon;
+grant execute on function public.push_subscribe(uuid, text, text, text), public.push_unsubscribe(text), public.push_test(text) to authenticated;
+revoke execute on function public.push_gone(text, text[]) from public;
+grant execute on function public.push_gone(text, text[]) to anon, authenticated;
+revoke execute on function public.appt_push() from public, anon, authenticated;
+notify pgrst, 'reload schema';
+select 'Bölüm 10 tamam: anında bildirim hazır' as sonuc;
