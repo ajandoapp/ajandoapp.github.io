@@ -68,7 +68,7 @@ section { padding-block: 64px; }
 .screen .clock { text-align: center; color: #FFFFFF; font-size: 52px; font-weight: 600; line-height: 1; letter-spacing: -.02em; }
 .screen .date { text-align: center; color: #AFC0D8; font-size: 13px; margin-bottom: 10px; }
 .note { background: rgba(255,255,255,.93); color: #0F1A2B; border-radius: 18px; padding: 10px 12px; font-size: 13px; line-height: 1.35; animation: drop .6s cubic-bezier(.2,.9,.3,1.2) both; }
-.note:nth-of-type(2) { animation-delay: .5s; } .note:nth-of-type(3) { animation-delay: 1s; }
+.note + .note { animation-delay: .5s; } .note + .note + .note { animation-delay: 1s; }
 .note .h { display: flex; justify-content: space-between; color: #4A5668; font-size: 11px; margin-bottom: 2px; }
 .note b { display: block; font-size: 14px; }
 @keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
@@ -152,7 +152,7 @@ footer a { color: #C9D6EA; }
         <h1>Telefon çalmasın, <em>koltuk boş kalmasın.</em></h1>
         <p class="lead">Müşterin linkten ya da kapındaki QR'dan saniyede randevu alır, sıraya girer. Sen makası bırakmadan telefonundan görürsün. Hatırlatmalar SMS parası ödemeden müşterinin telefonuna gider.</p>
         <div class="cta">
-          <a class="btn pri" href="../isletme/" data-ev="cta-ust">Dükkanını ücretsiz aç</a>
+          <a class="btn pri" href="../isletme/?tur=berber#/berber" data-ev="cta-ust">Dükkanını ücretsiz aç</a>
           <a class="btn ghost" href="#gun">Nasıl çalışır?</a>
         </div>
         <p class="free"><b>Test döneminde tamamen ücretsiz.</b> Kart bilgisi istenmez, kurulum 5 dakika.</p>
@@ -260,8 +260,8 @@ footer a { color: #C9D6EA; }
   <div class="wrap">
     <h2>Yarının randevularını bugünden doldur.</h2>
     <p class="lead">Dükkanını aç, linkini Instagram'a koy. İlk randevu bildirimi geldiğinde ne demek istediğimizi anlayacaksın.</p>
-    <div class="cta"><a class="btn pri" href="../isletme/" data-ev="cta-alt">Dükkanını ücretsiz aç</a></div>
-    <footer><span>Arasta</span><a href="../">Müşteri uygulaması</a><a href="../gizlilik.html">Gizlilik</a><a href="../hesap-silme.html">Hesap silme</a></footer>
+    <div class="cta"><a class="btn pri" href="../isletme/?tur=berber#/berber" data-ev="cta-alt">Dükkanını ücretsiz aç</a></div>
+    <footer><span>Arasta</span><a href="../?tur=berber">Müşteri uygulaması</a><a href="../kuaforler/">Kadın kuaförleri için</a><a href="../guzellik/">Güzellik salonları için</a><a href="../gizlilik.html">Gizlilik</a><a href="../hesap-silme.html">Hesap silme</a></footer>
   </div>
 </section>
 

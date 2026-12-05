@@ -1,0 +1,63 @@
+alter table public.shops add column if not exists category text not null default 'berber';
+do $$ begin
+alter table public.shops add constraint shops_category_chk check (category in ('berber', 'kuafor', 'guzellik'));
+exception when duplicate_object then null; end $$;
+create index if not exists shops_category_idx on public.shops(category) where is_active;
+grant update (category) on public.shops to authenticated;
+alter table public.services add column if not exists price_from boolean not null default false;
+create or replace function public.discover_v3()
+returns table (id uuid, name text, slug text, district text, address text, lat double precision, lng double precision,
+rating numeric, review_count int, next_free timestamptz, photo text, accepting boolean,
+hours jsonb, hair_price int, min_price int, off_peak boolean, category text)
+language sql stable security definer set search_path = public as $$
+select d.id, d.name, d.slug, d.district, d.address, d.lat, d.lng, d.rating, d.review_count, d.next_free, d.photo, d.accepting,
+s.hours,
+(select min(sv.price) from services sv join staff st on st.id = sv.staff_id
+where sv.shop_id = s.id and sv.active and st.active
+and lower(sv.name) = any (case s.category
+when 'kuafor' then array['fön', 'kesim + fön', 'saç kesimi + fön', 'saç kesimi', 'kesim']
+when 'guzellik' then array['kaş alma', 'kaş dizaynı', 'cilt bakımı', 'manikür']
+else array['saç', 'saç kesimi'] end)),
+(select min(sv.price) from services sv join staff st on st.id = sv.staff_id where sv.shop_id = s.id and sv.active and st.active),
+jsonb_array_length(s.off_peak) > 0,
+s.category
+from public.discover() d join shops s on s.id = d.id
+$$;
+grant execute on function public.discover_v3() to anon, authenticated;
+create or replace function public.queue_info(p_slug text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare s shops; r json;
+begin
+select * into s from shops where slug = p_slug and is_active;
+if not found then raise exception 'NOT_FOUND'; end if;
+select json_build_object(
+'shop_id', s.id, 'name', s.name, 'slug', s.slug, 'accepting', s.accepting, 'category', s.category,
+'staff', coalesce((select json_agg(json_build_object('id', st.id, 'name', st.name, 'photo', st.photo,
+'waiting', (select count(*) from walkins w where w.staff_id = st.id)) order by st.name)
+from staff st where st.shop_id = s.id and st.active), '[]'::json),
+'services', coalesce((select json_agg(distinct sv.name) from services sv join staff st on st.id = sv.staff_id
+where sv.shop_id = s.id and sv.active and st.active and coalesce(sv.compare_price, 0) = 0), '[]'::json)
+) into r;
+return r;
+end $$;
+create or replace function public.admin_shops() returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+if not public.is_admin() then raise exception 'NOT_ADMIN'; end if;
+return coalesce((
+select json_agg(x order by x.pending desc, x.created_at desc) from (
+select s.id, s.name, s.slug, s.district, s.address, s.phone, s.is_active, s.reviewed_at, s.review_note, s.created_at, s.category,
+(s.reviewed_at is null and not s.is_active) as pending,
+c.owner_name, c.owner_phone, u.email,
+(select count(*) from staff st where st.shop_id = s.id and st.active)::int as staff_count,
+(select count(*) from services sv where sv.shop_id = s.id and sv.active)::int as service_count,
+(select count(*) from appointments a where a.shop_id = s.id and a.kind = 'appointment')::int as appt_count
+from shops s
+left join shop_contacts c on c.shop_id = s.id
+left join auth.users u on u.id = s.owner_id
+) x), '[]'::json);
+end $$;
+revoke execute on function public.admin_shops() from public, anon;
+grant execute on function public.admin_shops() to authenticated;
+notify pgrst, 'reload schema';
+select 'Bölüm 12 tamam: kuaförler ve güzellik salonları eklendi' as sonuc;
