@@ -610,7 +610,7 @@ if noshow > 0 then lines := lines || ('Gelmediği randevu: ' || noshow); end if;
 if pk is not null then lines := lines || ('Paket: ' || pk); end if;
 lines := lines || ('Randevu: ' || case a.source when 'web' then 'online alındı' when 'barber' then 'dükkan ekledi' else 'kapıdan geldi' end
 || ' · ' || tr_date(a.created_at));
-lines := lines || 'Uygulamada aç: https://bikoltuk.github.io/#/berber'::text;
+lines := lines || 'Uygulamada aç: https://arastaapp.github.io/#/berber'::text;
 details := array_to_string(lines, chr(10));
 return next;
 end $$;
@@ -645,13 +645,13 @@ f calendar_feeds; s shops; stn text; a appointments; c record; nl text := chr(13
 stamp text := to_char(now() at time zone 'UTC', 'YYYYMMDD"T"HH24MISS"Z"');
 begin
 perform set_config('response.headers',
-'[{"Content-Type": "text/calendar; charset=utf-8"}, {"Cache-Control": "no-cache, max-age=0"}, {"Content-Disposition": "inline; filename=bikoltuk.ics"}]', true);
+'[{"Content-Type": "text/calendar; charset=utf-8"}, {"Cache-Control": "no-cache, max-age=0"}, {"Content-Disposition": "inline; filename=arasta.ics"}]', true);
 select * into f from calendar_feeds where token = coalesce(t, '');
 if found then select * into s from shops where id = f.shop_id; end if;
 if f.staff_id is not null then select name into stn from staff where id = f.staff_id; end if;
-out := 'BEGIN:VCALENDAR' || nl || 'VERSION:2.0' || nl || 'PRODID:-//Bi Koltuk//Randevu//TR' || nl ||
+out := 'BEGIN:VCALENDAR' || nl || 'VERSION:2.0' || nl || 'PRODID:-//Arasta//Randevu//TR' || nl ||
 'CALSCALE:GREGORIAN' || nl || 'METHOD:PUBLISH' || nl ||
-ics_fold('X-WR-CALNAME:' || ics_esc('Bi Koltuk · ' || coalesce(s.name, 'link geçersiz') || coalesce(' · ' || stn, ''))) || nl ||
+ics_fold('X-WR-CALNAME:' || ics_esc('Arasta · ' || coalesce(s.name, 'link geçersiz') || coalesce(' · ' || stn, ''))) || nl ||
 'X-WR-TIMEZONE:Europe/Istanbul' || nl ||
 'REFRESH-INTERVAL;VALUE=DURATION:PT15M' || nl || 'X-PUBLISHED-TTL:PT15M' || nl;
 if s.id is not null then
@@ -838,7 +838,7 @@ begin
 select jsonb_agg(jsonb_build_object('endpoint', p.endpoint, 'keys', jsonb_build_object('p256dh', p.p256dh, 'auth', p.auth)))
 into subs from push_subs p where p.endpoint = p_endpoint and p.user_id = auth.uid();
 if subs is null then raise exception 'NOT_ALLOWED'; end if;
-return public.push_send(subs, 'Bi Koltuk İşletme', 'Bildirimler açık. Yeni online randevular buraya gelecek.', '/isletme/#/berber', 'deneme');
+return public.push_send(subs, 'Arasta İşletme', 'Bildirimler açık. Yeni online randevular buraya gelecek.', '/isletme/#/berber', 'deneme');
 end $$;
 create or replace function public.push_gone(p_proof text, p_endpoints text[]) returns int
 language plpgsql volatile security definer set search_path = public as $$

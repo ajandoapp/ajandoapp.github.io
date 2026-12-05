@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Bi Koltuk İşletme: Berber Randevu Yönetimi",
+  "name": "Arasta İşletme: Berber Randevu Yönetimi",
   "short_name": "BK İşletme",
-  "description": "Berber ve kuaförler için randevu, müşteri ve dükkan yönetimi. Müşterilerin Bi Koltuk'tan online randevu alır.",
+  "description": "Berber ve kuaförler için randevu, müşteri ve dükkan yönetimi. Müşterilerin Arasta'dan online randevu alır.",
   "lang": "tr",
   "dir": "ltr",
   "start_url": "./#/berber",

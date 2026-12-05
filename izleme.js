@@ -1,7 +1,7 @@
 /* Hata takibi (Sentry). Sadece canlı sitede çalışır; test ve geliştirmede hiçbir şey gönderilmez.
    Müşteri adı, telefon, e-posta ve giriş anahtarları gönderilmeden önce silinir. */
 (function () {
-  if (!window.Sentry || location.hostname !== 'bikoltuk.github.io') return;
+  if (!window.Sentry || location.hostname !== 'arastaapp.github.io') return;
   var TEL = /(\+?90[\s-]?)?0?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/g;
   var MAIL = /[^\s@"'<>]+@[^\s@"'<>]+\.[a-z]{2,}/gi;
   var TOKEN = /(access_token|refresh_token|token|apikey|t)=[^&#\s"]+/gi;
@@ -21,7 +21,7 @@
   var m = ver.match(/sürüm (\d+)/);
   Sentry.init({
     dsn: 'https://7bdefd1b7a2bd1ff3ee273067331b774@o4512544583385088.ingest.de.sentry.io/4512544717930576',
-    release: 'bikoltuk@' + (m ? m[1] : 'bilinmiyor'),
+    release: 'arasta@' + (m ? m[1] : 'bilinmiyor'),
     environment: 'canli',
     sendDefaultPii: false,
     integrations: [Sentry.browserTracingIntegration()],
@@ -40,7 +40,7 @@
 /* Kullanım ölçümü (PostHog, AB sunucusu). Sadece canlı sitede çalışır.
    Çerez ve telefon hafızası kullanılmaz, ekran kaydı yok, ekrandaki yazılar (isimler, telefonlar) gönderilmez. */
 (function () {
-  if (location.hostname !== 'bikoltuk.github.io' || navigator.doNotTrack === '1') return;
+  if (location.hostname !== 'arastaapp.github.io' || navigator.doNotTrack === '1') return;
   var s = document.createElement('script');
   s.src = 'https://eu-assets.i.posthog.com/static/array.js';
   s.async = true;

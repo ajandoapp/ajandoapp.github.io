@@ -78,4 +78,4 @@ using (bucket_id = 'shop-photos' and public.is_my_shop(((storage.foldername(name
 end if;
 end $$;
 notify pgrst, 'reload schema';
-select 'Bi Koltuk veritabanı hazır' as sonuc;
+select 'Arasta veritabanı hazır' as sonuc;

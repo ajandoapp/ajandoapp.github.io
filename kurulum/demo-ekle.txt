@@ -1,5 +1,5 @@
 insert into auth.users (id, instance_id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)
-select ('de000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo' || lpad(n::text, 2, '0') || '@bikoltuk.invalid', '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(), '', '', '', ''
+select ('de000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo' || lpad(n::text, 2, '0') || '@arasta.invalid', '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(), '', '', '', ''
 from generate_series(1, 20) n
 on conflict do nothing;
 insert into public.shops (owner_id, name, slug, district, address, lat, lng, photos, hours, slot_minutes, auto_pricing) values

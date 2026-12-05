@@ -1,4 +1,4 @@
-# Bi Koltuk
+# Arasta
 
 Berberler için online randevu uygulamasının web sitesi. GitHub Pages üzerinden yayınlanır; Google Play'deki uygulama da bu siteyi açar.
 

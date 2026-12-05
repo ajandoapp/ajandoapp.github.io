@@ -6,7 +6,7 @@
   const CFG = window.RANDEVU_CONFIG || {};
   // Aynı koddan iki uygulama: müşteri (site kökü) ve işletme (/isletme/)
   const BIZ = document.documentElement.dataset.app === 'isletme';
-  const APP = BIZ ? 'Bi Koltuk İşletme' : (CFG.appName || 'Bi Koltuk');
+  const APP = BIZ ? 'Arasta İşletme' : (CFG.appName || 'Arasta');
   const ROOT = BIZ ? '../' : '';
   const TZ = 'Europe/Istanbul';
   const $ = (s, r = document) => r.querySelector(s);
@@ -124,7 +124,7 @@
     AUTH: 'Oturumun sona erdi. Tekrar giriş yap.',
     NOT_AUTHENTICATED: 'Oturumun sona erdi. Tekrar giriş yap.',
     NOT_ADMIN: 'Bu ekran sadece yönetici içindir.',
-    SETUP_MISSING: 'Kurulum eksik: veritabanının yeni parçası çalıştırılmamış. bikoltuk.github.io/kurulum sayfasında "Hepsini kopyala" ile çalıştır.',
+    SETUP_MISSING: 'Kurulum eksik: veritabanının yeni parçası çalıştırılmamış. arastaapp.github.io/kurulum sayfasında "Hepsini kopyala" ile çalıştır.',
     OWNER_NAME_INVALID: 'Adını ve soyadını yaz.',
     NOSHOW_BLOCKED: 'Bu numarayla online randevu alınamıyor: önceki randevulara gelinmemiş. Randevu için dükkanı ara.',
     INVITE_INVALID: 'Davet kodu yanlış ya da süresi dolmuş. Dükkan sahibinden yeni kod iste.',
@@ -522,7 +522,7 @@
     const locOpts = Object.keys(PLACES).map((k) => `<option ${S.loc && S.loc.name === k ? 'selected' : ''}>${esc(k)}</option>`).join('');
     const mine = S.loc && !PLACES[S.loc.name] ? `<option selected>${esc(S.loc.name)}</option>` : '';
     const bizUser = !BIZ && api.session && api.session.access_token;
-    return `${bizUser ? `<aside class="card biz-cta biz-top"><p><b>Berber hesabınla girişlisin.</b></p><p class="mut">Dükkanını artık ayrı uygulamadan yönetiyorsun: Bi Koltuk İşletme. Açınca ana ekrana ekle.</p><a class="btn" href="isletme/#/berber">Bi Koltuk İşletme'yi aç</a></aside>` : ''}<h1>Berber bul</h1>
+    return `${bizUser ? `<aside class="card biz-cta biz-top"><p><b>Berber hesabınla girişlisin.</b></p><p class="mut">Dükkanını artık ayrı uygulamadan yönetiyorsun: Arasta İşletme. Açınca ana ekrana ekle.</p><a class="btn" href="isletme/#/berber">Arasta İşletme'yi aç</a></aside>` : ''}<h1>Berber bul</h1>
     <div class="row" style="align-items:flex-end">
       <div style="flex:1 1 180px"><label for="loc">Konumun</label><select id="loc">${mine}${locOpts}</select></div>
       <button class="sm" data-act="gps" data-v="">Konumumu kullan</button>
@@ -545,8 +545,8 @@
     <label for="search" class="sr-only">Dükkan ara</label>
     <input id="search" type="search" placeholder="Dükkan ya da semt ara" value="${esc(S.search)}" autocomplete="off" style="margin-top:10px">
     ${f.length ? '<p class="hint">Favorilerin listenin başında görünür.</p>' : ''}
-    <ul class="plain" id="shop-list" aria-live="polite">${list.map(shopCard).join('') || `<li class="card empty"><p><b>${term ? 'Aramana uyan dükkan yok.' : 'Henüz listede dükkan yok.'}</b></p><p class="mut">Berber misin? <a href="${ROOT}isletme/">Bi Koltuk İşletme</a> ile dükkanını ücretsiz ekle.</p></li>`}</ul>
-    <aside class="card biz-cta"><p><b>Berber ya da kuaför müsün?</b></p><p class="mut">Dükkanını ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Bi Koltuk İşletme'yi aç</a></aside>`;
+    <ul class="plain" id="shop-list" aria-live="polite">${list.map(shopCard).join('') || `<li class="card empty"><p><b>${term ? 'Aramana uyan dükkan yok.' : 'Henüz listede dükkan yok.'}</b></p><p class="mut">Berber misin? <a href="${ROOT}isletme/">Arasta İşletme</a> ile dükkanını ücretsiz ekle.</p></li>`}</ul>
+    <aside class="card biz-cta"><p><b>Berber ya da kuaför müsün?</b></p><p class="mut">Dükkanını ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Arasta İşletme'yi aç</a></aside>`;
   }
   function shopCard(x) {
     const thumb = x.photo ? `<img class="thumb" src="${esc(api.photoUrl(x.photo))}" alt="" loading="lazy">` : `<div class="thumb ph" aria-hidden="true">${esc(x.name.trim()[0] || '?')}</div>`;
@@ -888,13 +888,13 @@
             <li><b>Varsayılan / Sesli</b> seçeneğini seç. Xiaomi'de "Ses" ve "Kayan bildirim", Samsung'da "Uyarı ver" ve "Açılır pencere olarak göster" seçeneklerini aç.</li>
             <li>Telefonun sessizde değilse bundan sonra randevu bildirimi sesli ve ekranın üstünde gelir.</li>
           </ol>
-          <p class="hint">Bulamazsan: <b>Ayarlar → Uygulamalar → Chrome → Bildirimler → Siteler</b> (ya da bikoltuk.github.io) → ses ve açılır pencereyi aç.</p>
+          <p class="hint">Bulamazsan: <b>Ayarlar → Uygulamalar → Chrome → Bildirimler → Siteler</b> (ya da arastaapp.github.io) → ses ve açılır pencereyi aç.</p>
         </details>`,
       off: `<p>${who} telefonuna anında bildirim gelsin. Uygulama kapalıyken de çalışır.</p>
         <div class="acts"><button class="btn" data-act="push-on">Bu telefonda bildirimleri aç</button></div>
         <p class="hint">Telefon "bildirim göndermesine izin verilsin mi?" diye sorunca <b>İzin ver</b> de. Her telefonda ayrı açılır.</p>`,
-      denied: '<p class="hot">Bu telefonda bildirim izni kapalı.</p><p class="hint">Telefonun <b>Ayarlar → Uygulamalar → Chrome (ya da Bi Koltuk İşletme) → Bildirimler</b> kısmından izin ver, sonra bu sayfayı yenile.</p>',
-      'ios-install': '<p>iPhone\'da bildirim için uygulamanın ana ekranda olması gerekiyor.</p><p class="hint">Safari\'de <b>Paylaş → Ana Ekrana Ekle</b> de, sonra Bi Koltuk İşletme\'yi ana ekrandaki simgeden aç ve buraya dön.</p>',
+      denied: '<p class="hot">Bu telefonda bildirim izni kapalı.</p><p class="hint">Telefonun <b>Ayarlar → Uygulamalar → Chrome (ya da Arasta İşletme) → Bildirimler</b> kısmından izin ver, sonra bu sayfayı yenile.</p>',
+      'ios-install': '<p>iPhone\'da bildirim için uygulamanın ana ekranda olması gerekiyor.</p><p class="hint">Safari\'de <b>Paylaş → Ana Ekrana Ekle</b> de, sonra Arasta İşletme\'yi ana ekrandaki simgeden aç ve buraya dön.</p>',
       unsupported: '<p class="mut">Bu tarayıcı bildirimleri desteklemiyor. Android\'de Chrome ile, iPhone\'da ana ekrana eklenmiş uygulamayla açılır.</p>',
     }[P.state] || '';
     return `<section class="card" id="s-push"><h2 style="margin-top:0">Anında bildirim</h2>${body}</section>`;
@@ -1715,7 +1715,7 @@
     const m = S.my;
     const acc = (m.accounts || []).find((x) => x.staff_id === st.id);
     const code = acc && !acc.user_id && acc.code && new Date(acc.code_expires) > new Date() ? acc.code : '';
-    const text = `Merhaba ${st.name}, Bi Koltuk'ta ${m.shop.name} ekibine katılmak için Bi Koltuk İşletme'yi aç: ${bizUrl()} . E-postanla "Kayıt ol", sonra "Davet kodu" kısmına şunu yaz: ${code}`;
+    const text = `Merhaba ${st.name}, Arasta'da ${m.shop.name} ekibine katılmak için Arasta İşletme'yi aç: ${bizUrl()} . E-postanla "Kayıt ol", sonra "Davet kodu" kısmına şunu yaz: ${code}`;
     return `<div class="svc-row"><p><b>Kendi telefonundan giriş</b></p>${acc && acc.user_id
       ? `<p class="okc">${esc(st.name)} kendi hesabıyla giriyor; sadece kendi randevularını görür.</p><button class="sm" data-act="staff-unlink" data-v="${st.id}" data-two="1">Bağlantıyı kaldır</button>`
       : code
@@ -2069,7 +2069,7 @@
       if (!svg) { toast('QR kod henüz hazır değil.', true); return; }
       const w = window.open('', '_blank');
       if (!w) { toast('Yazdırma penceresi açılamadı.', true); return; }
-      w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Sıra QR</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:40px}svg{width:70vmin;height:70vmin}h1{font-size:44px;margin:0 0 8px}p{font-size:22px;margin:6px 0}</style></head><body><h1>${esc(S.my.shop.name)}</h1><p><b>Randevusuz mu geldin?</b></p><p>QR'ı okut, adını yaz, sıraya gir.</p>${svg.outerHTML}<p>Sıran gelince telefonuna bildirim gelir.</p><p style="color:#666;font-size:16px">Bi Koltuk</p><script>setTimeout(()=>print(),300)<\/script></body></html>`);
+      w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Sıra QR</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:40px}svg{width:70vmin;height:70vmin}h1{font-size:44px;margin:0 0 8px}p{font-size:22px;margin:6px 0}</style></head><body><h1>${esc(S.my.shop.name)}</h1><p><b>Randevusuz mu geldin?</b></p><p>QR'ı okut, adını yaz, sıraya gir.</p>${svg.outerHTML}<p>Sıran gelince telefonuna bildirim gelir.</p><p style="color:#666;font-size:16px">Arasta</p><script>setTimeout(()=>print(),300)<\/script></body></html>`);
       w.document.close();
     },
     'q-push': (btn) => busy(btn, async () => {

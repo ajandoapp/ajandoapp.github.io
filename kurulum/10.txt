@@ -102,7 +102,7 @@ begin
 select jsonb_agg(jsonb_build_object('endpoint', p.endpoint, 'keys', jsonb_build_object('p256dh', p.p256dh, 'auth', p.auth)))
 into subs from push_subs p where p.endpoint = p_endpoint and p.user_id = auth.uid();
 if subs is null then raise exception 'NOT_ALLOWED'; end if;
-return public.push_send(subs, 'Bi Koltuk İşletme', 'Bildirimler açık. Yeni online randevular buraya gelecek.', '/isletme/#/berber', 'deneme');
+return public.push_send(subs, 'Arasta İşletme', 'Bildirimler açık. Yeni online randevular buraya gelecek.', '/isletme/#/berber', 'deneme');
 end $$;
 create or replace function public.push_gone(p_proof text, p_endpoints text[]) returns int
 language plpgsql volatile security definer set search_path = public as $$
