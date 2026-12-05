@@ -1,5 +1,5 @@
 // Uygulama kabuğunu önbelleğe alır. Önce ağ: yeni sürüm her zaman hemen gelir; internet yoksa önbellek.
-const CACHE = 'arasta-v24';
+const CACHE = 'ajando-v25';
 const SHELL = ['./', './index.html', './app.css', './app.js', './config.js', './izleme.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './gizlilik.html', './hesap-silme.html',
   './isletme/', './isletme/index.html', './isletme/manifest.webmanifest', './icons/isletme-icon-192.png', './icons/isletme-icon-512.png'];
@@ -47,9 +47,9 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Arasta İşletme', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Ajando İşletme', {
     body: d.body || '',
-    tag: d.tag || 'arasta',
+    tag: d.tag || 'ajando',
     icon: String(d.url || '').includes('isletme') ? './icons/isletme-icon-192.png' : './icons/icon-192.png',
     badge: String(d.url || '').includes('isletme') ? './icons/isletme-icon-192.png' : './icons/icon-192.png',
     lang: 'tr',

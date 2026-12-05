@@ -37,7 +37,7 @@ p { margin: 6px 0; }
 }
 .top::after { /* berber direği şeridi: yüklenirken döner */
   content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px;
-  background: repeating-linear-gradient(135deg, #B3202E 0 10px, #FFFFFF 10px 20px, #1F4E8C 20px 30px, #FFFFFF 30px 40px);
+  background: repeating-linear-gradient(135deg, #E0473A 0 10px, #FFF6EA 10px 20px, #E8B048 20px 30px, #FFF6EA 30px 40px);
   background-size: 56.5685px 56.5685px; transition: height .15s ease, bottom .15s ease;
 }
 .loading .top::after { height: 8px; bottom: -8px; animation: pole-top .6s linear infinite; }
@@ -132,7 +132,7 @@ input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; accent-color:
 .timer { font-weight: 800; color: var(--red); font-variant-numeric: tabular-nums; }
 .bar { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 8px 0 12px; }
 .bar i { display: block; height: 100%; width: 100%; transition: width 1s linear;
-  background: repeating-linear-gradient(135deg, #B3202E 0 7px, #FFFFFF 7px 14px, #1F4E8C 14px 21px, #FFFFFF 21px 28px); background-size: 40px 40px; animation: pole 1.2s linear infinite; }
+  background: repeating-linear-gradient(135deg, #E0473A 0 7px, #FFF6EA 7px 14px, #E8B048 14px 21px, #FFF6EA 21px 28px); background-size: 40px 40px; animation: pole 1.2s linear infinite; }
 @keyframes pole { to { background-position: 40px 0; } }
 .total { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
