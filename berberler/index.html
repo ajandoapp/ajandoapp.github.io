@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="tr" data-app="tanitim">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bi Koltuk | Berberler için randevu ve sıra sistemi</title>
+<meta name="description" content="Müşterin linkten ya da kapıdaki QR'dan randevu alır, sıraya girer. Hatırlatmalar SMS ücreti olmadan telefonuna gider. Test döneminde ücretsiz.">
+<meta name="theme-color" content="#0F1A2B">
+<meta property="og:title" content="Bi Koltuk: berberin cebindeki randevu defteri">
+<meta property="og:description" content="Online randevu, kapıda QR ile sıra, otomatik hatırlatma. SMS paketi yok, komisyon yok. Test döneminde ücretsiz.">
+<meta property="og:image" content="https://bikoltuk.github.io/icons/isletme-icon-512.png">
+<meta property="og:url" content="https://bikoltuk.github.io/berberler/">
+<meta property="og:locale" content="tr_TR">
+<link rel="icon" type="image/png" href="../icons/isletme-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+<style>
+:root {
+  --bg: #EDF0F4; --card: #FFFFFF; --ink: #0F1A2B; --mut: #4A5668; --line: #C9D2DE;
+  --red: #B3202E; --blue: #1F4E8C; --ok: #146444; --on-ink: #FFFFFF; --soft: #E2E8F0;
+  --font: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pole: repeating-linear-gradient(135deg, #B3202E 0 10px, #FFFFFF 10px 20px, #1F4E8C 20px 30px, #FFFFFF 30px 40px);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0C121C; --card: #151D2B; --ink: #EDF1F7; --mut: #A9B4C4; --line: #2E3B52;
+    --red: #F07585; --blue: #8DB4F0; --ok: #5FD3A0; --on-ink: #0C121C; --soft: #1C2638;
+    color-scheme: dark;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.55 var(--font); }
+img { max-width: 100%; }
+a { color: var(--blue); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+h2 { font-size: clamp(26px, 4.4vw, 38px); line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
+.kicker { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--red); margin: 0 0 10px; }
+.lead { color: var(--mut); font-size: 18px; max-width: 60ch; margin: 12px 0 0; }
+section { padding-block: 64px; }
+
+/* üst bant */
+.hero { background: #0F1A2B; color: #FFFFFF; position: relative; padding-top: env(safe-area-inset-top, 0px); }
+.hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--pole); }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 16px; }
+.brand { color: #FFFFFF; font-weight: 800; font-size: 20px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+.brand i { width: 12px; height: 28px; border-radius: 6px; background: var(--pole); background-size: 28px 28px; display: inline-block; }
+.nav a.login { color: #C9D6EA; font-size: 15px; font-weight: 600; }
+.hero-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center; padding-block: 36px 72px; }
+.hero h1 { font-size: clamp(38px, 7vw, 66px); line-height: 1.02; font-weight: 800; letter-spacing: -.03em; }
+.hero h1 em { font-style: normal; color: #F2A3AD; }
+.hero .lead { color: #C9D6EA; font-size: 19px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 24px; border-radius: 12px; font: inherit; font-weight: 800; text-decoration: none; border: 2px solid transparent; }
+.btn.pri { background: #B3202E; color: #FFFFFF; }
+.btn.pri:hover { background: #961A26; }
+.btn.ghost { border-color: #4C5D7A; color: #FFFFFF; }
+.free { margin-top: 16px; font-size: 15px; color: #9FB0C8; }
+.free b { color: #FFFFFF; }
+
+/* telefon */
+.phone { justify-self: center; width: min(300px, 100%); aspect-ratio: 9 / 18.5; border-radius: 40px; background: #050A12; padding: 12px; box-shadow: 0 30px 60px rgba(0,0,0,.45), inset 0 0 0 2px #2A3650; }
+.screen { height: 100%; border-radius: 30px; background: linear-gradient(180deg, #1B2A44, #0F1A2B 60%); padding: 44px 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; position: relative; }
+.screen .clock { text-align: center; color: #FFFFFF; font-size: 52px; font-weight: 600; line-height: 1; letter-spacing: -.02em; }
+.screen .date { text-align: center; color: #AFC0D8; font-size: 13px; margin-bottom: 10px; }
+.note { background: rgba(255,255,255,.93); color: #0F1A2B; border-radius: 18px; padding: 10px 12px; font-size: 13px; line-height: 1.35; animation: drop .6s cubic-bezier(.2,.9,.3,1.2) both; }
+.note:nth-of-type(2) { animation-delay: .5s; } .note:nth-of-type(3) { animation-delay: 1s; }
+.note .h { display: flex; justify-content: space-between; color: #4A5668; font-size: 11px; margin-bottom: 2px; }
+.note b { display: block; font-size: 14px; }
+@keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .note { animation: none; } html { scroll-behavior: auto; } }
+
+/* şerit */
+.strip { background: var(--card); border-bottom: 1px solid var(--line); }
+.strip ul { list-style: none; margin: 0; padding-block: 18px; display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: center; font-weight: 700; font-size: 15px; }
+.strip li::before { content: "✓"; color: var(--ok); margin-right: 8px; }
+
+/* bir gün */
+.day { margin-top: 36px; display: grid; gap: 0; border-left: 3px solid var(--line); margin-left: 8px; }
+.slot { position: relative; padding: 0 0 30px 30px; display: grid; grid-template-columns: 82px 1fr; gap: 6px 18px; }
+.slot::before { content: ""; position: absolute; left: -10px; top: 4px; width: 17px; height: 17px; border-radius: 50%; background: var(--bg); border: 3px solid var(--red); }
+.slot time { font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.slot h3 { font-size: 20px; font-weight: 800; }
+.slot p { margin: 4px 0 0; color: var(--mut); max-width: 62ch; }
+.slot div { min-width: 0; }
+
+/* özellikler */
+.alt { background: var(--card); }
+.grid { margin-top: 32px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.f { border: 1px solid var(--line); border-radius: 16px; padding: 20px; background: var(--bg); }
+.f .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--ink); color: var(--on-ink); font-size: 20px; margin-bottom: 12px; }
+.f h3 { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+.f p { margin: 0; color: var(--mut); font-size: 16px; }
+.f.new { border-color: var(--red); }
+.f.new h3::after { content: "Yeni"; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #FFFFFF; background: #B3202E; border-radius: 6px; padding: 2px 7px; margin-left: 8px; vertical-align: 3px; }
+
+/* karşılaştırma */
+.tbl { margin-top: 28px; overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 16px; }
+th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+thead th { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); }
+thead th.us { color: var(--red); }
+td.us { font-weight: 700; background: var(--soft); }
+td:first-child { color: var(--mut); width: 32%; }
+.src { font-size: 13px; color: var(--mut); margin-top: 10px; }
+
+/* adımlar */
+.steps { margin: 32px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; counter-reset: s; }
+.steps li { counter-increment: s; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+.steps li::before { content: counter(s); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #B3202E; color: #FFFFFF; font-weight: 800; margin-bottom: 10px; }
+.steps b { display: block; font-size: 18px; }
+.steps span { color: var(--mut); font-size: 16px; }
+
+/* sss */
+.faq { margin-top: 24px; display: grid; gap: 10px; max-width: 760px; }
+details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 18px; }
+summary { cursor: pointer; font-weight: 700; padding: 16px 0; list-style-position: outside; }
+details p { margin: 0 0 16px; color: var(--mut); }
+
+/* son çağrı */
+.final { background: #0F1A2B; color: #FFFFFF; text-align: center; position: relative; padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+.final::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--pole); }
+.final .lead { color: #C9D6EA; margin-inline: auto; }
+.final .cta { justify-content: center; }
+footer { font-size: 14px; color: #9FB0C8; margin-top: 40px; display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+footer a { color: #C9D6EA; }
+
+@media (max-width: 760px) {
+  .hero-grid { grid-template-columns: 1fr; padding-bottom: 56px; }
+  .phone { width: min(260px, 80%); }
+  .slot { grid-template-columns: 1fr; padding-left: 24px; }
+  section { padding-block: 48px; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <nav class="nav" aria-label="Üst menü">
+      <a class="brand" href="./"><i aria-hidden="true"></i>Bi Koltuk</a>
+      <a class="login" href="../isletme/">Giriş yap</a>
+    </nav>
+    <div class="hero-grid">
+      <div>
+        <p class="kicker" style="color:#F2A3AD">Berberler için</p>
+        <h1>Telefon çalmasın, <em>koltuk boş kalmasın.</em></h1>
+        <p class="lead">Müşterin linkten ya da kapındaki QR'dan saniyede randevu alır, sıraya girer. Sen makası bırakmadan telefonundan görürsün. Hatırlatmalar SMS parası ödemeden müşterinin telefonuna gider.</p>
+        <div class="cta">
+          <a class="btn pri" href="../isletme/" data-ev="cta-ust">Dükkanını ücretsiz aç</a>
+          <a class="btn ghost" href="#gun">Nasıl çalışır?</a>
+        </div>
+        <p class="free"><b>Test döneminde tamamen ücretsiz.</b> Kart bilgisi istenmez, kurulum 5 dakika.</p>
+      </div>
+      <div class="phone" aria-label="Telefona gelen Bi Koltuk bildirimleri örneği" role="img">
+        <div class="screen">
+          <div class="clock">13:42</div>
+          <div class="date">Cumartesi, 5 Aralık</div>
+          <div class="note"><div class="h"><span>Bi Koltuk İşletme</span><span>şimdi</span></div><b>Yeni randevu: Emre</b>Yarın 14:30 · Saç + Sakal · Usta Ali</div>
+          <div class="note"><div class="h"><span>Bi Koltuk İşletme</span><span>2 dk</span></div><b>Saat değişti: Mert</b>Bugün 17:00 · Saç (önceki: 15:30)</div>
+          <div class="note"><div class="h"><span>Bi Koltuk</span><span>5 dk</span></div><b>Sıran geldi!</b>Usta Ali seni bekliyor. Koltuğa geçebilirsin.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="strip">
+  <ul class="wrap">
+    <li>SMS paketi yok</li><li>Komisyon yok</li><li>Usta sayısı sınırı yok</li><li>Müşteri uygulama indirmek zorunda değil</li>
+  </ul>
+</div>
+
+<section id="gun">
+  <div class="wrap">
+    <p class="kicker">Dükkanda bir gün</p>
+    <h2>Defter, telefon trafiği ve "ne kadar bekleriz abi?" sorusu biter.</h2>
+    <div class="day">
+      <div class="slot"><time>08:30</time><div><h3>Günün çizelgesi hazır</h3><p>Uygulamayı açınca bugünkü randevuları ve kapıdaki sırayı ustalara ayrılmış hâlde görürsün. Yarın gelecekler de altta: telefonla randevu verdiklerine tek dokunuşla WhatsApp'tan hatırlatma gönderirsin.</p></div></div>
+      <div class="slot"><time>11:15</time><div><h3>Sen tıraştasın, randevu kendiliğinden geliyor</h3><p>Müşteri Instagram'daki linkinden boş saati seçer. Telefonuna "Yeni randevu" bildirimi düşer. Çakışma olmaz; dolu saat zaten görünmez.</p></div></div>
+      <div class="slot"><time>14:00</time><div><h3>Kapı dolu, kimse dikilip beklemiyor</h3><p>Randevusuz gelen kapıdaki QR'ı okutur, adını yazar, sıraya girer. Telefonunda kaçıncı olduğunu ve yaklaşık bekleme süresini görür. Sen "Çağır" deyince ona "Sıran geldi" bildirimi gider; o sırada çayını içebilir.</p></div></div>
+      <div class="slot"><time>16:40</time><div><h3>Gelemeyecek müşteri saatini kendisi değiştirir</h3><p>Seni aramadan, uygulamadan yeni saat seçer. Boşalan saat başkasına açılır, sana "Saat değişti" bildirimi gelir. Randevudan bir gün ve iki saat önce hatırlatma da otomatik gider.</p></div></div>
+      <div class="slot"><time>21:00</time><div><h3>Kepenk inerken hesap hazır</h3><p>Günün cirosu, hangi usta ne kesti, kimin primi ne kadar, paket ve sadakat kartında kimin kaç hakkı kaldı: hepsi tek ekranda.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <p class="kicker">Neler var</p>
+    <h2>Berber dükkanının işine göre yapıldı.</h2>
+    <div class="grid">
+      <div class="f"><div class="ic" aria-hidden="true">🔗</div><h3>Randevu linki ve QR</h3><p>Instagram profiline, WhatsApp durumuna, Google işletme sayfana koy. Müşteri hesap açmadan randevu alır.</p></div>
+      <div class="f new"><div class="ic" aria-hidden="true">🚪</div><h3>Kapıda QR ile sıra</h3><p>Randevusuz gelen sıraya kendisi girer, yerini telefonundan izler, sırası gelince bildirim alır.</p></div>
+      <div class="f new"><div class="ic" aria-hidden="true">🔔</div><h3>Otomatik hatırlatma</h3><p>Randevudan 1 gün ve 2 saat önce müşterinin telefonuna bildirim. SMS kredisi almazsın, mesaj başına para ödemezsin.</p></div>
+      <div class="f new"><div class="ic" aria-hidden="true">🔁</div><h3>Müşteri saatini kendi değiştirir</h3><p>"Gelemiyorum" telefonu yerine yeni saat seçer. Boşalan saat başkasına açılır.</p></div>
+      <div class="f"><div class="ic" aria-hidden="true">✂️</div><h3>Her ustaya ayrı takvim</h3><p>Çalışan ekle; her usta kendi telefonundan sadece kendi randevularını görür. Prim oranlarını sen belirlersin.</p></div>
+      <div class="f"><div class="ic" aria-hidden="true">📲</div><h3>Anında bildirim</h3><p>Yeni randevu, iptal, saat değişikliği o an telefonuna düşer; titreşir ve sen kapatana kadar ekranda kalır.</p></div>
+      <div class="f"><div class="ic" aria-hidden="true">🎟️</div><h3>Paket ve sadakat kartı</h3><p>"10 tıraş paketi" ya da "5 tıraşa 1 bedava": kalan hakları sistem tutar, unutma olmaz.</p></div>
+      <div class="f"><div class="ic" aria-hidden="true">📅</div><h3>Takvimine düşer</h3><p>Randevular Google ya da iPhone takvimine kendiliğinden eklenir. Tatil, mola, kapalı gün tek dokunuş.</p></div>
+      <div class="f"><div class="ic" aria-hidden="true">📈</div><h3>Ciro ve müşteri defteri</h3><p>Günlük, haftalık ciro; müşterinin geçmişi, notu, en son ne yaptırdığı. Gelmeyenleri de görürsün.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="kicker">Karşılaştır</p>
+    <h2>Piyasadaki programlarla farkımız.</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th scope="col">Konu</th><th scope="col">Tipik randevu programı</th><th scope="col" class="us">Bi Koltuk</th></tr></thead>
+        <tbody>
+          <tr><td>Aylık ücret</td><td>Çoğu ayda 899 ile 2.590 TL arası</td><td class="us">Test döneminde ücretsiz</td></tr>
+          <tr><td>Müşteriye hatırlatma</td><td>SMS kredisiyle; kredi bitince ek ücret</td><td class="us">Telefona bildirim, mesaj başı ücret yok</td></tr>
+          <tr><td>Usta sayısı</td><td>Pakete göre sınırlı, fazlası üst pakette</td><td class="us">Sınır yok</td></tr>
+          <tr><td>Randevusuz gelen müşteri</td><td>Genelde deftere ya da akla kalır</td><td class="us">Kapıda QR ile sıra, "Sıran geldi" bildirimi</td></tr>
+          <tr><td>Müşteri saatini değiştirmek isterse</td><td>Dükkanı arar</td><td class="us">Kendisi yeni saat seçer</td></tr>
+          <tr><td>Deneme süresi</td><td>14 gün ile 1 ay</td><td class="us">Test dönemi boyunca, kart bilgisi yok</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="src">Fiyat ve süreler, Aralık 2026'da internette yayımlanan berber ve kuaför randevu programı paketlerinden derlendi.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <p class="kicker">Başlamak</p>
+    <h2>5 dakikada dükkanın açık.</h2>
+    <ol class="steps">
+      <li><b>Dükkanını aç</b><span>E-postanla giriş yap; dükkan adını, ilçeni ve çalışma saatlerini yaz.</span></li>
+      <li><b>Ustaları ve hizmetleri ekle</b><span>Saç, sakal, bakım; süresi ve fiyatıyla. Ustalara fotoğraf da koyabilirsin.</span></li>
+      <li><b>Linki ve QR'ı paylaş</b><span>Linki Instagram'a koy, QR'ı yazdırıp kapıya as. İlk randevu bildirimi telefonuna gelsin.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="kicker">Sorular</p>
+    <h2>Aklına takılanlar.</h2>
+    <div class="faq">
+      <details><summary>Gerçekten ücretsiz mi?</summary><p>Evet. Test döneminde bütün özellikler ücretsiz, kart bilgisi istemiyoruz. İleride ücretli pakete geçilirse kullanan berberlere önceden haber verilir; habersiz para çekilmez, çünkü zaten kart bilgin bizde yok.</p></details>
+      <details><summary>Müşterim uygulama indirmek zorunda mı?</summary><p>Hayır. Linke ya da QR'a dokunan müşteri tarayıcıda randevusunu alır. İsteyen ana ekrana ekleyip uygulama gibi kullanır; hatırlatma bildirimleri için bu yeterli.</p></details>
+      <details><summary>iPhone'da çalışıyor mu?</summary><p>Çalışıyor. iPhone'da bildirim alabilmek için sayfayı bir kez Safari'den "Ana Ekrana Ekle" ile eklemek gerekiyor; uygulama bunu adım adım gösteriyor.</p></details>
+      <details><summary>Bildirim gelmeyen müşteriye ne olacak?</summary><p>Telefonla randevu verdiğin ya da bildirimi açmayan müşteriler, "Yarınki randevular" listesinde görünür. Her birine hazır mesajla WhatsApp'tan tek dokunuşla hatırlatma gönderirsin.</p></details>
+      <details><summary>Birden fazla ustam var, herkes her şeyi görecek mi?</summary><p>Hayır. Her ustaya kod verirsin; usta kendi telefonundan girer ve sadece kendi randevularını görür. Dükkanın tamamını, ciroyu ve ayarları sadece sen görürsün.</p></details>
+      <details><summary>Müşteri bilgileri güvende mi?</summary><p>Müşteri telefonları ve randevular yalnızca senin dükkanına açıktır, başka dükkanlar göremez. Ayrıntılar <a href="../gizlilik.html">gizlilik sayfasında</a>. Hesabını silersen dükkanın ve kayıtların da silinir.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Yarının randevularını bugünden doldur.</h2>
+    <p class="lead">Dükkanını aç, linkini Instagram'a koy. İlk randevu bildirimi geldiğinde ne demek istediğimizi anlayacaksın.</p>
+    <div class="cta"><a class="btn pri" href="../isletme/" data-ev="cta-alt">Dükkanını ücretsiz aç</a></div>
+    <footer><span>Bi Koltuk</span><a href="../">Müşteri uygulaması</a><a href="../gizlilik.html">Gizlilik</a><a href="../hesap-silme.html">Hesap silme</a></footer>
+  </div>
+</section>
+
+<script src="../izleme.js?v=21" defer></script>
+<script>
+window.addEventListener('olcum-hazir', function () { try { posthog.capture('$pageview'); } catch (e) {} });
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('[data-ev]');
+  if (a && window.posthog && posthog.capture) { try { posthog.capture('tanitim_kayit_tikla', { yer: a.dataset.ev }); } catch (x) {} }
+});
+</script>
+</body>
+</html>

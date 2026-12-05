@@ -63,7 +63,7 @@
       before_send: function (ev) {
         if (!ev || !ev.properties) return ev;
         ['$current_url', '$referrer', '$initial_current_url', '$pathname'].forEach(function (k) { if (ev.properties[k]) ev.properties[k] = safeUrl(ev.properties[k]); });
-        ev.properties.uygulama = document.documentElement.dataset.app === 'isletme' ? 'isletme' : 'musteri';
+        ev.properties.uygulama = document.documentElement.dataset.app || 'musteri';
         return ev;
       }
     });
