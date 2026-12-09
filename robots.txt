@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /demo/
+Disallow: /kurulum/
+Disallow: /araclar/
+Sitemap: https://ajandoapp.github.io/sitemap.xml
