@@ -1,0 +1,114 @@
+// Uçtan uca test: yerel API (test/api.py) ve yerel Postgres üzerinde.
+// Akış: pilates stüdyosu kaydı -> fiyat listesi -> onay -> müşteri randevusu -> "Geldi" -> doğrulanmış yorum
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const { execSync } = require('child_process');
+const BASE = process.env.BASE || 'http://127.0.0.1:8787';
+const SHOT = process.env.SHOT || '/tmp/shots';
+const sql = (q) => execSync(`psql -h /tmp -p 54329 -U postgres -d t -Atc ${JSON.stringify(q)}`).toString().trim();
+const errors = [];
+let step = 0;
+
+async function shot(p, name) { await p.screenshot({ path: `${SHOT}/${String(++step).padStart(2, '0')}-${name}.png`, fullPage: true }); }
+function watch(p, who) {
+  p.on('console', (m) => { if (m.type() === 'error' && !/favicon|leaflet|tile|fonts\.g|ERR_TUNNEL|ERR_NAME|net::ERR_/i.test(m.text())) errors.push(`${who}: ${m.text()}`); });
+  p.on('pageerror', (e) => errors.push(`${who} pageerror: ${e.message}`));
+}
+const ok = (c, msg) => { if (!c) throw new Error('BAŞARISIZ: ' + msg); console.log('✓', msg); };
+
+(async () => {
+  execSync(`mkdir -p ${SHOT} && rm -f ${SHOT}/*.png`);
+  const b = await chromium.launch();
+  const own = await b.newContext({ viewport: { width: 412, height: 900 }, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'block' });
+  const p = await own.newPage(); watch(p, 'işletme');
+  const email = `pilates${Date.now()}@test.local`;
+
+  // 1) Kayıt
+  await p.goto(`${BASE}/isletme/#/berber`);
+  await p.click('[data-act="auth-tab"][data-v="signup"]');
+  await p.fill('input[type="email"]', email);
+  await p.fill('input[type="password"]', 'gizli1234');
+  await p.click('form button.btn');
+  await p.waitForSelector('[data-form="onboard"]');
+  ok((await p.$$('.cat-opt')).length === 10, '10 işletme türü seçilebiliyor');
+
+  // 2) Pilates seç: kelimeler değişmeli
+  await p.click('.cat-opt:has(input[value="pilates"])');
+  await p.waitForFunction(() => document.querySelector('label[for="o-name"]').textContent.includes('Stüdyo'));
+  ok((await p.textContent('label[for="o-staff"]')).includes('Eğitmenlerin'), 'pilates seçince "Eğitmenlerin" yazıyor');
+  ok((await p.getAttribute('#o-name', 'placeholder')).includes('Pilates'), 'ad örneği türe göre');
+  await shot(p, 'kayit-pilates');
+  await p.fill('#o-name', 'Denge Pilates Test');
+  await p.selectOption('#o-dist', { label: 'Çankaya' }).catch(() => p.selectOption('#o-dist', { index: 1 }));
+  await p.fill('#o-staff', 'Selin, Kerem');
+  await p.fill('#o-owner', 'Test Sahip');
+  await p.fill('#o-mobile', '05321234567');
+  await p.click('[data-form="onboard"] button.btn');
+  await p.waitForFunction(() => location.hash.startsWith('#/berber') && !document.querySelector('[data-form="onboard"]'));
+  const shopId = sql(`select id from shops where name='Denge Pilates Test'`);
+  ok(shopId && sql(`select category from shops where id='${shopId}'`) === 'pilates', 'stüdyo pilates türüyle kaydedildi');
+
+  // 3) Fiyat listesi: hazır pilates hizmetleri
+  await p.goto(`${BASE}/isletme/#/berber/ayarlar`);
+  await p.waitForSelector('[data-form="price-list"]');
+  const txt = await p.textContent('[data-form="price-list"]');
+  ok(txt.includes('Reformer pilates (birebir)') && txt.includes('Yoga (grup)'), 'fiyat listesinde pilates hizmetleri hazır');
+  const inputs = await p.$$('[data-form="price-list"] input[inputmode="numeric"]:visible, [data-form="price-list"] input[type="number"]:visible');
+  await inputs[0].fill('1200'); await inputs[1].fill('900');
+  await shot(p, 'fiyat-listesi');
+  await p.click('[data-form="price-list"] button.btn');
+  await p.waitForTimeout(800);
+  ok(Number(sql(`select count(*) from services where shop_id='${shopId}' and active`)) >= 2, 'hizmetler kaydedildi');
+
+  // 4) Onay (yönetici yerine veritabanından)
+  sql(`update shops set is_active=true, reviewed_at=now() where id='${shopId}'`);
+
+  // 5) Müşteri: keşfet, tür çipi, randevu
+  const cus = await b.newContext({ viewport: { width: 412, height: 900 }, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'block' });
+  const c = await cus.newPage(); watch(c, 'müşteri');
+  await c.goto(`${BASE}/#/`);
+  await c.waitForSelector('.shop-card');
+  ok(await c.$('[data-act="cat"][data-v="pilates"]'), 'keşfette "Pilates ve yoga" çipi var');
+  ok(!(await c.$('[data-act="cat"][data-v="oto"]')), 'işletmesi olmayan tür çipi gizli');
+  await c.click('[data-act="cat"][data-v="pilates"]');
+  await c.waitForFunction(() => document.querySelector('h1').textContent.includes('Stüdyo bul'));
+  await shot(c, 'kesfet-pilates');
+  const slug = sql(`select slug from shops where id='${shopId}'`);
+  await c.goto(`${BASE}/#/b/${slug}/randevu`);
+  await c.click('[data-act="pick-staff"] >> nth=0');
+  await c.click('[data-act="pick-svc"] >> nth=0');
+  await c.waitForSelector('[data-act="pick-slot"]', { timeout: 15000 });
+  await shot(c, 'randevu-ekrani');
+  await c.click('[data-act="pick-slot"] >> nth=0');
+  const next = await c.$('[data-act="hold"], [data-act="to-confirm"], button.btn:has-text("Devam")');
+  if (next) await next.click();
+  await c.waitForSelector('[data-form="confirm"]');
+  await c.fill('[data-form="confirm"] input[name="name"]', 'Ayşe Müşteri');
+  await c.fill('[data-form="confirm"] input[name="phone"]', '05329876543');
+  await c.click('[data-form="confirm"] button.btn');
+  await c.waitForFunction(() => /Randevun alındı|onaylandı|Randevun hazır/i.test(document.body.innerText), null, { timeout: 15000 });
+  await shot(c, 'randevu-alindi');
+  const apId = sql(`select id from appointments where shop_id='${shopId}' order by created_at desc limit 1`);
+  ok(apId, 'randevu oluştu');
+
+  // 6) İşletme "Geldi" işaretler -> müşteriye yorum daveti (push kuyruğunda)
+  sql(`insert into cust_push(ref, kind, endpoint, p256dh, auth) select token, 'appt', 'https://push.test/x', 'k', 'a' from appointments where id='${apId}'`);
+  const uid = sql(`select owner_id from shops where id='${shopId}'`);
+  sql(`begin; select set_config('request.jwt.claim.sub','${uid}',true); set local role authenticated; update appointments set status='completed' where id='${apId}'; commit;`);
+  ok(sql(`select count(*) from net.calls where body::text like '%Nasıldı%'`) !== '0', 'müşteriye "Nasıldı?" yorum daveti gitti');
+
+  // 7) Müşteri yorum yazar, dükkan sayfasında doğrulanmış rozeti görünür
+  await c.goto(`${BASE}/#/randevularim`);
+  await c.waitForSelector('[data-form="review"]');
+  await c.selectOption('[data-form="review"] select', '5');
+  await c.fill('[data-form="review"] textarea', 'Selin hoca çok ilgiliydi, stüdyo tertemiz.');
+  await c.click('[data-form="review"] button');
+  await c.waitForFunction(() => document.body.innerText.includes('Yorumun yayında'));
+  await c.goto(`${BASE}/#/b/${slug}`);
+  await c.waitForSelector('.verified');
+  ok((await c.textContent('.verified')).includes('doğrulandı'), 'yorumda "Randevuyla doğrulandı" rozeti var');
+  await shot(c, 'yorum-rozet');
+
+  ok(errors.length === 0, 'konsolda hata yok' + (errors.length ? '\n' + errors.join('\n') : ''));
+  await b.close();
+  console.log('TÜM TESTLER GEÇTİ');
+})().catch(async (e) => { console.error(e.message); console.error(errors.join('\n')); process.exit(1); });

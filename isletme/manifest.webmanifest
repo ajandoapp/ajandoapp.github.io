@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Ajando İşletme: Randevu Yönetimi",
   "short_name": "Ajando İşletme",
-  "description": "Berber, kadın kuaförü ve güzellik salonları için randevu, müşteri ve işletme yönetimi. Müşterilerin Ajando'dan online randevu alır.",
+  "description": "Berber, kuaför, güzellik salonu, klinik, stüdyo, oto yıkama ve randevuyla çalışan her işletme için ücretsiz randevu ve müşteri yönetimi. Müşterilerin Ajando'dan online randevu alır.",
   "lang": "tr",
   "dir": "ltr",
   "start_url": "./#/berber",

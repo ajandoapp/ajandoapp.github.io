@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Ajando: Berber, Kuaför, Güzellik Randevusu",
+  "name": "Ajando: Tüm Randevuların Tek Uygulamada",
   "short_name": "Ajando",
-  "description": "Yakınındaki berberi, kadın kuaförünü ya da güzellik salonunu bul, boş saatleri gör, saniyeler içinde randevu al. Üye olmak gerekmez.",
+  "description": "Berber, kuaför, güzellik, masaj, pilates, diyetisyen, veteriner, oto yıkama ve daha fazlası. Yakınındaki işletmeyi bul, boş saatleri gör, saniyeler içinde randevu al. Üye olmak gerekmez.",
   "lang": "tr",
   "dir": "ltr",
   "start_url": "./",

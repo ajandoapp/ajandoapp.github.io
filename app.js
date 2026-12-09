@@ -16,30 +16,81 @@
   // "...'den başlayan" fiyat (saç uzunluğuna, bölgeye göre değişen hizmetler)
   const TLf = (v) => (v && v.price_from ? `${TL(v.price)}'den` : TL(v ? v.price : 0));
 
-  // İşletme türleri: berber, kadın kuaförü, güzellik salonu. Ekrandaki kelimeler türe göre değişir.
+  // İşletme türleri: berber, kuaför, güzellik, spa, pilates, sağlık, dövme, veteriner, oto, ders. Ekrandaki kelimeler türe göre değişir.
   const CATS = {
     berber: {
       key: 'berber', label: 'Berber', plural: 'Berberler', icon: '💈', find: 'Berber bul',
-      shop: 'dükkan', Shop: 'Dükkan', ShopGen: 'Dükkanın', ShopAcc: 'Dükkanı', shopAccPoss: 'dükkanını', shopPossLoc: 'dükkanında', shopAcc: 'dükkanı', shopGen: 'dükkanın', shopLoc: 'dükkanda', shopDat: 'dükkana',
-      pro: 'usta', Pro: 'Usta', pros: 'ustalar', Pros: 'Ustalar', proAcc: 'ustayı', proDat: 'ustaya', ProDat: 'Ustaya', proAbl: 'ustadan', proGen: 'ustanın', ProGen: 'Ustanın', prosDat: 'ustalara', prosPoss: 'ustaların', ProsPoss: 'Ustaların', prosAcc: 'ustalarını', ProsAcc: 'Ustalarını',
+      shop: 'dükkan', Shop: 'Dükkan', ShopGen: 'Dükkanın', ShopAcc: 'Dükkanı', shopAccPoss: 'dükkanını', shopPossLoc: 'dükkanında', shopAcc: 'dükkanı', shopGen: 'dükkanın', shopLoc: 'dükkanda', shopDat: 'dükkana', shopAbl: 'dükkandan', ShopPossDat: 'Dükkanına',
+      pro: 'usta', Pro: 'Usta', pros: 'ustalar', Pros: 'Ustalar', proAcc: 'ustayı', proDat: 'ustaya', ProDat: 'Ustaya', proAbl: 'ustadan', proGen: 'ustanın', ProGen: 'Ustanın', prosDat: 'ustalara', prosPoss: 'ustaların', ProsPoss: 'Ustaların', prosAcc: 'ustalarını', ProsAcc: 'Ustalarını', proPossDat: 'ustana',
       title: 'Usta', crewPh: 'Örn. Kemal, Emre, Yusuf', notePh: 'Örn. Sakal kısa, ense düz', custNotePh: 'Örn. 2 numara, sakal kısa',
       svcEx: 'saç, sakal ve cilt bakımı', reqPh: 'Örn. Yanlar 2 numara, üstü makasla biraz alınsın', bye: 'İyi tıraşlar!', photoTip: 'Dükkanın içi, koltuklar ve yaptığın kesimler iyi sonuç verir.', mainPrice: 'Saç fiyatı',
     },
     kuafor: {
       key: 'kuafor', label: 'Kadın kuaförü', plural: 'Kadın kuaförleri', icon: '✂️', find: 'Kuaför bul',
-      shop: 'salon', Shop: 'Salon', ShopGen: 'Salonun', ShopAcc: 'Salonu', shopAccPoss: 'salonunu', shopPossLoc: 'salonunda', shopAcc: 'salonu', shopGen: 'salonun', shopLoc: 'salonda', shopDat: 'salona',
-      pro: 'kuaför', Pro: 'Kuaför', pros: 'kuaförler', Pros: 'Kuaförler', proAcc: 'kuaförü', proDat: 'kuaföre', ProDat: 'Kuaföre', proAbl: 'kuaförden', proGen: 'kuaförün', ProGen: 'Kuaförün', prosDat: 'kuaförlere', prosPoss: 'kuaförlerin', ProsPoss: 'Kuaförlerin', prosAcc: 'kuaförlerini', ProsAcc: 'Kuaförlerini',
+      shop: 'salon', Shop: 'Salon', ShopGen: 'Salonun', ShopAcc: 'Salonu', shopAccPoss: 'salonunu', shopPossLoc: 'salonunda', shopAcc: 'salonu', shopGen: 'salonun', shopLoc: 'salonda', shopDat: 'salona', shopAbl: 'salondan', ShopPossDat: 'Salonuna',
+      pro: 'kuaför', Pro: 'Kuaför', pros: 'kuaförler', Pros: 'Kuaförler', proAcc: 'kuaförü', proDat: 'kuaföre', ProDat: 'Kuaföre', proAbl: 'kuaförden', proGen: 'kuaförün', ProGen: 'Kuaförün', prosDat: 'kuaförlere', prosPoss: 'kuaförlerin', ProsPoss: 'Kuaförlerin', prosAcc: 'kuaförlerini', ProsAcc: 'Kuaförlerini', proPossDat: 'kuaförüne',
       title: 'Kuaför', crewPh: 'Örn. Ayşe, Merve, Elif', notePh: 'Örn. Uçlardan 2 cm, fön düz', custNotePh: 'Örn. Boya 7.1, hassas saç derisi',
       svcEx: 'kesim, fön ve manikür', reqPh: 'Örn. Uçlardan 3 cm, katlı kesim, fön düz', bye: 'Görüşmek üzere!', photoTip: 'Salonun içi, çalışma alanı ve yaptığın saç modelleri, renkler iyi sonuç verir.', mainPrice: 'Fön fiyatı',
     },
     guzellik: {
       key: 'guzellik', label: 'Güzellik salonu', plural: 'Güzellik salonları', icon: '✨', find: 'Güzellik salonu bul',
-      shop: 'salon', Shop: 'Salon', ShopGen: 'Salonun', ShopAcc: 'Salonu', shopAccPoss: 'salonunu', shopPossLoc: 'salonunda', shopAcc: 'salonu', shopGen: 'salonun', shopLoc: 'salonda', shopDat: 'salona',
-      pro: 'uzman', Pro: 'Uzman', pros: 'uzmanlar', Pros: 'Uzmanlar', proAcc: 'uzmanı', proDat: 'uzmana', ProDat: 'Uzmana', proAbl: 'uzmandan', proGen: 'uzmanın', ProGen: 'Uzmanın', prosDat: 'uzmanlara', prosPoss: 'uzmanların', ProsPoss: 'Uzmanların', prosAcc: 'uzmanlarını', ProsAcc: 'Uzmanlarını',
+      shop: 'salon', Shop: 'Salon', ShopGen: 'Salonun', ShopAcc: 'Salonu', shopAccPoss: 'salonunu', shopPossLoc: 'salonunda', shopAcc: 'salonu', shopGen: 'salonun', shopLoc: 'salonda', shopDat: 'salona', shopAbl: 'salondan', ShopPossDat: 'Salonuna',
+      pro: 'uzman', Pro: 'Uzman', pros: 'uzmanlar', Pros: 'Uzmanlar', proAcc: 'uzmanı', proDat: 'uzmana', ProDat: 'Uzmana', proAbl: 'uzmandan', proGen: 'uzmanın', ProGen: 'Uzmanın', prosDat: 'uzmanlara', prosPoss: 'uzmanların', ProsPoss: 'Uzmanların', prosAcc: 'uzmanlarını', ProsAcc: 'Uzmanlarını', proPossDat: 'uzmanına',
       title: 'Uzman', crewPh: 'Örn. Zeynep, Derya, Selin', notePh: 'Örn. Hassas cilt, ilk seans', custNotePh: 'Örn. Hassas cilt, lazer 4. seans',
       svcEx: 'cilt bakımı, kaş ve manikür', reqPh: 'Örn. Hassas cilt, ilk seansım', bye: 'Görüşmek üzere!', photoTip: 'Salonun içi, bakım odaları ve yaptığın işlerin önce/sonra fotoğrafları iyi sonuç verir.', mainPrice: 'Başlangıç fiyatı',
     },
   };
+  // Diğer türler: kelime çekimleri (Türkçe ekler) hazır kalıplardan
+  const SHOPW = {
+    salon: CATS.kuafor,
+    studyo: { shop: 'stüdyo', Shop: 'Stüdyo', ShopGen: 'Stüdyonun', ShopAcc: 'Stüdyoyu', shopAccPoss: 'stüdyonu', shopPossLoc: 'stüdyonda', shopAcc: 'stüdyoyu', shopGen: 'stüdyonun', shopLoc: 'stüdyoda', shopDat: 'stüdyoya', shopAbl: 'stüdyodan', ShopPossDat: 'Stüdyona' },
+    klinik: { shop: 'klinik', Shop: 'Klinik', ShopGen: 'Kliniğin', ShopAcc: 'Kliniği', shopAccPoss: 'kliniğini', shopPossLoc: 'kliniğinde', shopAcc: 'kliniği', shopGen: 'kliniğin', shopLoc: 'klinikte', shopDat: 'kliniğe', shopAbl: 'klinikten', ShopPossDat: 'Kliniğine' },
+    isletme: { shop: 'işletme', Shop: 'İşletme', ShopGen: 'İşletmenin', ShopAcc: 'İşletmeyi', shopAccPoss: 'işletmeni', shopPossLoc: 'işletmende', shopAcc: 'işletmeyi', shopGen: 'işletmenin', shopLoc: 'işletmede', shopDat: 'işletmeye', shopAbl: 'işletmeden', ShopPossDat: 'İşletmene' },
+    kurs: { shop: 'kurs', Shop: 'Kurs', ShopGen: 'Kursun', ShopAcc: 'Kursu', shopAccPoss: 'kursunu', shopPossLoc: 'kursunda', shopAcc: 'kursu', shopGen: 'kursun', shopLoc: 'kursta', shopDat: 'kursa', shopAbl: 'kurstan', ShopPossDat: 'Kursuna' },
+  };
+  const SHOP_KEYS = ['shop', 'Shop', 'ShopGen', 'ShopAcc', 'shopAccPoss', 'shopPossLoc', 'shopAcc', 'shopGen', 'shopLoc', 'shopDat', 'shopAbl', 'ShopPossDat'];
+  // Meslek adının çekimleri: [yalın, belirtme, yönelme, ayrılma, ilgi, çoğul kök]
+  const proW = (b, acc, dat, abl, gen, possDat) => {
+    const up = (x) => x.charAt(0).toLocaleUpperCase('tr-TR') + x.slice(1);
+    const pl = /[aıou][^aeıioöuü]*$/.test(b) ? `${b}lar` : `${b}ler`;
+    const plV = pl.endsWith('lar') ? 'ı' : 'i';
+    return {
+      pro: b, Pro: up(b), pros: pl, Pros: up(pl), proAcc: acc, proDat: dat, ProDat: up(dat), proAbl: abl, proGen: gen, ProGen: up(gen),
+      prosDat: `${pl}${pl.endsWith('lar') ? 'a' : 'e'}`, prosPoss: `${pl}${plV}n`, ProsPoss: up(`${pl}${plV}n`), prosAcc: `${pl}${plV}n${plV}`, ProsAcc: up(`${pl}${plV}n${plV}`), title: up(b), proPossDat: possDat,
+    };
+  };
+  const capTr = (x) => x.charAt(0).toLocaleUpperCase('tr-TR') + x.slice(1);
+  const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+  const addCat = (key, base, shopW, pro, extra) => { CATS[key] = { key, ...pick(shopW, SHOP_KEYS), ...pro, ...base, ...extra }; };
+  const USTA = pick(CATS.berber, ['pro', 'Pro', 'pros', 'Pros', 'proAcc', 'proDat', 'ProDat', 'proAbl', 'proGen', 'ProGen', 'prosDat', 'prosPoss', 'ProsPoss', 'prosAcc', 'ProsAcc', 'title', 'proPossDat']);
+  const UZMAN = pick(CATS.guzellik, Object.keys(USTA));
+  addCat('spa', { label: 'Masaj ve spa', plural: 'Masaj ve spa salonları', icon: '💆', find: 'Masaj ve spa bul' }, SHOPW.salon,
+    proW('terapist', 'terapisti', 'terapiste', 'terapistten', 'terapistin', 'terapistine'),
+    { crewPh: 'Örn. Elif, Burcu, Can', notePh: 'Örn. Bel ağrısı, sert masaj sevmiyor', custNotePh: 'Örn. Bel fıtığı, orta sertlik', svcEx: 'masaj, spa ve kese köpük',
+      reqPh: 'Örn. Sırt ağrım var, orta sertlik', bye: 'İyi dinlenmeler!', photoTip: 'Masaj odaları, spa alanı ve ortamın huzurunu gösteren fotoğraflar iyi sonuç verir.', mainPrice: 'Başlangıç fiyatı' });
+  addCat('pilates', { label: 'Pilates ve yoga', plural: 'Pilates ve yoga stüdyoları', icon: '🧘', find: 'Stüdyo bul' }, SHOPW.studyo,
+    proW('eğitmen', 'eğitmeni', 'eğitmene', 'eğitmenden', 'eğitmenin', 'eğitmenine'),
+    { crewPh: 'Örn. Selin, Duygu, Kerem', notePh: 'Örn. Bel fıtığı, başlangıç seviyesi', custNotePh: 'Örn. Diz sakatlığı, orta seviye', svcEx: 'reformer, mat pilates ve yoga',
+      reqPh: 'Örn. İlk dersim, belimde fıtık var', bye: 'İyi dersler!', photoTip: 'Stüdyonun içi, aletler ve ders anları iyi sonuç verir.', mainPrice: 'Ders fiyatı' });
+  addCat('saglik', { label: 'Sağlık ve danışmanlık', plural: 'Sağlık ve danışmanlık', icon: '🩺', find: 'Uzman bul' }, SHOPW.klinik, UZMAN,
+    { crewPh: 'Örn. Dyt. Ayşe Kaya, Uzm. Psk. Mert Can', notePh: 'Örn. Kontrol görüşmesi', custNotePh: 'Örn. 3. kontrol', svcEx: 'diyetisyen, psikolog ve fizyoterapi',
+      reqPh: 'Örn. İlk görüşmem, online olabilir mi?', bye: 'Sağlıklı günler!', photoTip: 'Bekleme alanı, görüşme odası ve tabelanın fotoğrafları güven verir.', mainPrice: 'Seans fiyatı' });
+  addCat('dovme', { label: 'Dövme ve piercing', plural: 'Dövme ve piercing stüdyoları', icon: '🎨', find: 'Dövme stüdyosu bul' }, SHOPW.studyo,
+    proW('sanatçı', 'sanatçıyı', 'sanatçıya', 'sanatçıdan', 'sanatçının', 'sanatçına'),
+    { crewPh: 'Örn. Barış, Ece, Deniz', notePh: 'Örn. Bilek içi, siyah-gri', custNotePh: 'Örn. Sol kol, 2. seans', svcEx: 'dövme, piercing ve tasarım',
+      reqPh: 'Örn. Bilek içine 5 cm yazı, örnek fotoğrafım var', bye: 'Görüşmek üzere!', photoTip: 'Yaptığın dövmeler ve stüdyonun temizliğini gösteren fotoğraflar iyi sonuç verir.', mainPrice: 'Başlangıç fiyatı' });
+  addCat('pet', { label: 'Veteriner ve pet kuaför', plural: 'Veteriner ve pet kuaförler', icon: '🐾', find: 'Veteriner bul' }, SHOPW.klinik, UZMAN,
+    { crewPh: 'Örn. Vet. Hek. Ali, Gamze', notePh: 'Örn. Golden, 4 yaş, aşı kontrolü', custNotePh: 'Örn. Kedi Pamuk, kısırlaştırılmış', svcEx: 'muayene, aşı ve pet kuaför',
+      reqPh: 'Örn. Kedim Pamuk, 3 yaş, karma aşı', bye: 'Can dostuna sevgiler!', photoTip: 'Klinik, muayene odası ve mutlu dostların fotoğrafları iyi sonuç verir.', mainPrice: 'Muayene fiyatı' });
+  addCat('oto', { label: 'Oto yıkama ve bakım', plural: 'Oto yıkama ve bakım', icon: '🚗', find: 'Oto yıkama bul' }, SHOPW.isletme, USTA,
+    { crewPh: 'Örn. Hasan, Murat, Emre', notePh: 'Örn. Beyaz Clio, iç detay', custNotePh: 'Örn. 06 ABC 123, seramik kaplama', svcEx: 'iç dış yıkama, detaylı temizlik ve bakım',
+      reqPh: 'Örn. 06 ABC 123, koltuklarda leke var', bye: 'İyi yolculuklar!', photoTip: 'Yıkama alanı ve önce/sonra araç fotoğrafları iyi sonuç verir.', mainPrice: 'Yıkama fiyatı' });
+  addCat('ders', { label: 'Özel ders ve kurs', plural: 'Özel ders ve kurslar', icon: '📚', find: 'Öğretmen bul' }, SHOPW.kurs,
+    proW('öğretmen', 'öğretmeni', 'öğretmene', 'öğretmenden', 'öğretmenin', 'öğretmenine'),
+    { crewPh: 'Örn. Ayşe (Matematik), Mehmet (İngilizce)', notePh: 'Örn. 8. sınıf, LGS hazırlık', custNotePh: 'Örn. 11. sınıf, türev konusu', svcEx: 'birebir ders, grup dersi ve deneme dersi',
+      reqPh: 'Örn. 8. sınıf, matematikte kesirler', bye: 'İyi dersler!', photoTip: 'Sınıf ya da çalışma ortamının fotoğrafları iyi sonuç verir.', mainPrice: 'Ders fiyatı' });
+  const NAME_PH = { berber: 'Örn. Makas & Ustura', kuafor: 'Örn. Işıl Kuaför', guzellik: 'Örn. Lavanta Güzellik', spa: 'Örn. Lotus Spa', pilates: 'Örn. Denge Pilates',
+    saglik: 'Örn. Dyt. Ayşe Kaya Beslenme', dovme: 'Örn. Mürekkep Tattoo', pet: 'Örn. Pati Veteriner Kliniği', oto: 'Örn. Parlak Oto Yıkama', ders: 'Örn. Kare Matematik Kursu' };
   const catOf = (c) => CATS[c] || CATS.berber;
   // İşletme uygulamasında: kendi işletmenin türü
   const Wm = () => catOf(S.my && S.my.shop && S.my.shop.category);
@@ -562,10 +613,10 @@
     const locOpts = Object.keys(PLACES).map((k) => `<option ${S.loc && S.loc.name === k ? 'selected' : ''}>${esc(k)}</option>`).join('');
     const mine = S.loc && !PLACES[S.loc.name] ? `<option selected>${esc(S.loc.name)}</option>` : '';
     const bizUser = !BIZ && api.session && api.session.access_token;
-    return `${bizUser ? `<aside class="card biz-cta biz-top"><p><b>Berber hesabınla girişlisin.</b></p><p class="mut">Dükkanını artık ayrı uygulamadan yönetiyorsun: Ajando İşletme. Açınca ana ekrana ekle.</p><a class="btn" href="isletme/#/berber">Ajando İşletme'yi aç</a></aside>` : ''}<h1>${W ? W.find : 'Randevu al'}</h1>
+    return `${bizUser ? `<aside class="card biz-cta biz-top"><p><b>İşletme hesabınla girişlisin.</b></p><p class="mut">İşletmeni artık ayrı uygulamadan yönetiyorsun: Ajando İşletme. Açınca ana ekrana ekle.</p><a class="btn" href="isletme/#/berber">Ajando İşletme'yi aç</a></aside>` : ''}<h1>${W ? W.find : 'Randevu al'}</h1>
     ${hasCat ? `<div class="chips cat-chips" role="group" aria-label="İşletme türü">
       <button class="chip" aria-pressed="${!C}" data-act="cat" data-v="">Hepsi</button>
-      ${Object.values(CATS).map((c) => `<button class="chip" aria-pressed="${C === c.key}" data-act="cat" data-v="${c.key}"><span aria-hidden="true">${c.icon} </span>${c.label}</button>`).join('')}
+      ${Object.values(CATS).filter((c) => c.key === C || ['berber', 'kuafor', 'guzellik'].includes(c.key) || (S.disc || []).some((x) => x.category === c.key)).map((c) => `<button class="chip" aria-pressed="${C === c.key}" data-act="cat" data-v="${c.key}"><span aria-hidden="true">${c.icon} </span>${c.label}</button>`).join('')}
     </div>` : ''}
     <div class="row" style="align-items:flex-end">
       <div style="flex:1 1 180px"><label for="loc">Konumun</label><select id="loc">${mine}${locOpts}</select></div>
@@ -587,10 +638,10 @@
     </div>
     ${S.view === 'map' ? '<div id="map" class="map" role="region" aria-label="İşletmeler haritada"><p class="mut" style="padding:16px">Harita yükleniyor…</p></div>' : ''}
     <label for="search" class="sr-only">İşletme ara</label>
-    <input id="search" type="search" placeholder="${W ? `${W.label} ya da semt ara` : 'Berber, kuaför, salon ya da semt ara'}" value="${esc(S.search)}" autocomplete="off" style="margin-top:10px">
+    <input id="search" type="search" placeholder="${W ? `${W.label} ya da semt ara` : 'İşletme, hizmet ya da semt ara'}" value="${esc(S.search)}" autocomplete="off" style="margin-top:10px">
     ${f.length ? '<p class="hint">Favorilerin listenin başında görünür.</p>' : ''}
     <ul class="plain" id="shop-list" aria-live="polite">${list.map(shopCard).join('') || `<li class="card empty"><p><b>${term ? 'Aramana uyan yer yok.' : W ? `Bu bölgede henüz ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz listede işletme yok.'}</b></p><p class="mut">İşletme sahibi misin? <a href="${ROOT}isletme/">Ajando İşletme</a> ile ücretsiz ekle.</p></li>`}</ul>
-    <aside class="card biz-cta"><p><b>Berber, kuaför ya da güzellik salonu musun?</b></p><p class="mut">İşletmeni ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Ajando İşletme'yi aç</a></aside>`;
+    <aside class="card biz-cta"><p><b>Randevuyla mı çalışıyorsun?</b></p><p class="mut">Berber, kuaför, klinik, stüdyo, oto yıkama… İşletmeni ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Ajando İşletme'yi aç</a></aside>`;
   }
   function shopCard(x) {
     const thumb = x.photo ? `<img class="thumb" src="${esc(api.photoUrl(x.photo))}" alt="" loading="lazy">` : `<div class="thumb ph" aria-hidden="true">${esc(x.name.trim()[0] || '?')}</div>`;
@@ -631,7 +682,7 @@
   const ratingOf = (rv) => (rv.length ? (rv.reduce((a, r) => a + r.rating, 0) / rv.length).toFixed(1).replace('.', ',') : null);
   function reviewsHtml(rv, W = CATS.berber) {
     if (!rv.length) return '<p class="mut">Henüz yorum yok. Randevusu tamamlanan müşteriler yorum yazabilir.</p>';
-    return `<ul class="plain">${rv.map((r) => `<li class="appt"><p><span class="stars" aria-label="5 üzerinden ${r.rating} puan">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span> <b>${esc(r.author)}</b> <span class="mut">${esc(dLabel(dateOf(r.created_at), { day: 'numeric', month: 'long', year: 'numeric' }))}</span></p>
+    return `<p class="hint">Buradaki her yorumu, randevusu gerçekten tamamlanmış bir müşteri yazdı. Sahte yorum yazılamaz.</p><ul class="plain">${rv.map((r) => `<li class="appt"><p><span class="stars" aria-label="5 üzerinden ${r.rating} puan">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span> <b>${esc(r.author)}</b> <span class="mut">${esc(dLabel(dateOf(r.created_at), { day: 'numeric', month: 'long', year: 'numeric' }))}</span> <span class="verified" title="Bu yorumu sadece randevusu tamamlanan müşteri yazabilir">✓ Randevuyla doğrulandı</span></p>
       <p>${esc(r.body)}</p>${r.reply ? `<p class="mut"><b>${W.ShopGen} yanıtı:</b> ${esc(r.reply)}</p>` : ''}
       ${CFG.contactEmail && /@/.test(CFG.contactEmail) ? `<a class="hint" href="mailto:${esc(CFG.contactEmail)}?subject=${q('Yorum bildirimi')}&body=${q(`Uygunsuz bulduğum yorum: ${r.id}\nNedeni: `)}">Bu yorumu bildir</a>` : ''}</li>`).join('')}</ul>`;
   }
@@ -926,7 +977,7 @@
   function pushHtml() {
     const P = S.push;
     if (!P || !S.my || !S.my.shop) return '';
-    const who = isStaff() ? 'Sana online randevu gelince ya da müşterin iptal edince' : `${Wm().ShopGen}a online randevu gelince ya da müşteri iptal edince`;
+    const who = isStaff() ? 'Sana online randevu gelince ya da müşterin iptal edince' : `${Wm().ShopPossDat} online randevu gelince ya da müşteri iptal edince`;
     const body = {
       on: `<p class="okc"><b>✓ Bu telefonda açık.</b> ${who} telefonun bildirim verir.</p>
         <div class="acts"><button class="sm" data-act="push-test">Deneme bildirimi gönder</button><button class="sm" data-act="push-off" data-two="1">Bu telefonda kapat</button></div>
@@ -1081,7 +1132,7 @@
   function authHtml() {
     const t = S.authTab;
     return `<h1>İşletme paneli</h1>
-    <p class="mut">Berber dükkanını, kuaför ya da güzellik salonunu ekle; randevularını tek ekrandan yönet. Ücretsiz.</p>
+    <p class="mut">Berber, kuaför, güzellik salonu, klinik, stüdyo ya da oto yıkama; randevuyla çalışan her işletmeyi ekle, randevularını tek ekrandan yönet. Ücretsiz.</p>
     <nav class="subnav" aria-label="Giriş türü">
       <a href="#/berber" ${t === 'login' ? 'aria-current="page"' : ''} data-act="auth-tab" data-v="login">Giriş yap</a>
       <a href="#/berber" ${t === 'signup' ? 'aria-current="page"' : ''} data-act="auth-tab" data-v="signup">Kayıt ol</a>
@@ -1106,7 +1157,7 @@
         ${Object.values(CATS).map((c) => `<label class="cat-opt"><input type="radio" name="category" value="${c.key}" ${oc.key === c.key ? 'checked' : ''} data-act="onb-cat" data-v="${c.key}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${c.label}</b></label>`).join('')}
       </fieldset>
       <p class="hint">Fiyat listesindeki hazır hizmetler ve ekrandaki kelimeler türüne göre gelir (örneğin ${esc(oc.pros)}). Sonra Ayarlar'dan değiştirebilirsin.</p>
-      <label for="o-name">${oc.Shop} adı</label><input id="o-name" name="name" required minlength="2" maxlength="80" placeholder="${oc.key === 'berber' ? 'Örn. Makas &amp; Ustura' : oc.key === 'kuafor' ? 'Örn. Işıl Kuaför' : 'Örn. Lavanta Güzellik'}">
+      <label for="o-name">${oc.Shop} adı</label><input id="o-name" name="name" required minlength="2" maxlength="80" placeholder="${esc(NAME_PH[oc.key] || 'Örn. Lavanta Güzellik')}">
       <label for="o-dist">Semt</label><select id="o-dist" name="district">${Object.keys(PLACES).map((k) => `<option>${esc(k)}</option>`).join('')}<option value="">Diğer</option></select>
       <label for="o-phone">${oc.Shop} telefonu (isteğe bağlı, müşteriler görür)</label><input id="o-phone" name="phone" type="tel" inputmode="tel" placeholder="0312 xxx xx xx ya da 05xx xxx xx xx">
       <label for="o-staff">${oc.ProsPoss} (isteğe bağlı; sen de çalışıyorsan kendi adını da yaz)</label><input id="o-staff" name="staff" maxlength="300" placeholder="${oc.crewPh}" autocomplete="off">
@@ -1261,7 +1312,7 @@
       ['s-staff', `${W.ProsAcc} ekle`, `Her ${W.proGen} kendi çizelgesi olur. Farklı fiyatı varsa kartından değiştir.`, act.length > 0],
       ['s-staff', `${W.ProsPoss} fotoğrafını koy`, `${W.ProGen} kartında "Fotoğraf ekle". Müşteri kimi seçtiğini görür.`, act.some((x) => x.photo)],
       ['s-photos', `${W.ShopGen} fotoğraflarını ekle`, W.key === 'berber' ? 'İçeriden, koltuklardan, tabeladan 3-4 fotoğraf.' : 'İçeriden, çalışma alanından, tabeladan 3-4 fotoğraf.', (m.shop.photos || []).length > 0],
-      ['s-profile', 'Tam konumunu kaydet', `${W.Shop}dayken "${W.ShopGen} konumunu bu telefondan al". Müşteri mesafeyi ve yolu doğru görür.`, !!o.loc],
+      ['s-profile', 'Tam konumunu kaydet', `${capTr(W.shopLoc)}yken "${W.ShopGen} konumunu bu telefondan al". Müşteri mesafeyi ve yolu doğru görür.`, !!o.loc],
       ['s-hours', 'Çalışma saatlerini kontrol et', 'Kapalı günleri ve öğle arasını ayarla.', !!o.hours],
       ['s-link', 'Linkini ve QR kodunu paylaş', 'Instagram biyografi, WhatsApp durumu, aynanın yanına QR.', !!o.link],
     ];
@@ -1692,6 +1743,40 @@
       ['Manikür', 40, 0, 'Tırnak'], ['Pedikür', 50, 0, 'Tırnak'], ['Kalıcı oje', 60, 0, 'Tırnak'], ['Protez tırnak', 90, 0, 'Tırnak'], ['Nail art', 30, 1, 'Tırnak'],
       ['Masaj (60 dk)', 60, 0, 'Vücut ve makyaj'], ['Bölgesel incelme', 45, 1, 'Vücut ve makyaj'], ['Makyaj', 60, 0, 'Vücut ve makyaj'],
     ],
+    spa: [
+      ['Klasik masaj (60 dk)', 60, 0, 'Masaj'], ['Klasik masaj (90 dk)', 90, 0, 'Masaj'], ['Aromaterapi masajı', 60, 0, 'Masaj'], ['Derin doku masajı', 60, 0, 'Masaj'],
+      ['Sıcak taş masajı', 75, 0, 'Masaj'], ['Bali masajı', 60, 0, 'Masaj'], ['Thai masajı', 60, 0, 'Masaj'], ['Refleksoloji', 45, 0, 'Masaj'], ['Çift masajı', 60, 0, 'Masaj'],
+      ['Kese köpük', 30, 0, 'Hamam ve spa'], ['Hamam paketi', 90, 0, 'Hamam ve spa'], ['Sauna + buhar', 45, 0, 'Hamam ve spa'], ['Vücut peelingi', 45, 0, 'Hamam ve spa'],
+    ],
+    pilates: [
+      ['Reformer pilates (birebir)', 50, 0, 'Pilates'], ['Reformer pilates (düet)', 50, 0, 'Pilates'], ['Reformer pilates (grup)', 50, 0, 'Pilates'], ['Mat pilates', 50, 0, 'Pilates'],
+      ['Deneme dersi', 50, 0, 'Pilates'], ['Hamile pilatesi', 50, 0, 'Pilates'],
+      ['Yoga (birebir)', 60, 0, 'Yoga ve diğer'], ['Yoga (grup)', 60, 0, 'Yoga ve diğer'], ['Meditasyon', 45, 0, 'Yoga ve diğer'], ['Fonksiyonel antrenman', 50, 0, 'Yoga ve diğer'],
+    ],
+    saglik: [
+      ['Diyetisyen ilk görüşme', 45, 0, 'Beslenme'], ['Diyetisyen kontrol', 20, 0, 'Beslenme'], ['Online diyet görüşmesi', 30, 0, 'Beslenme'],
+      ['Psikolojik danışmanlık', 50, 0, 'Psikoloji'], ['Çift terapisi', 60, 0, 'Psikoloji'], ['Çocuk / ergen görüşmesi', 50, 0, 'Psikoloji'], ['Online görüşme', 50, 0, 'Psikoloji'],
+      ['Fizyoterapi seansı', 45, 0, 'Fizyoterapi'], ['Manuel terapi', 45, 0, 'Fizyoterapi'], ['Kinesyo bantlama', 20, 0, 'Fizyoterapi'],
+      ['Muayene', 20, 0, 'Muayene'], ['Kontrol muayenesi', 15, 0, 'Muayene'], ['Diş kontrolü', 30, 0, 'Muayene'], ['Diş temizliği', 45, 0, 'Muayene'],
+    ],
+    dovme: [
+      ['Küçük dövme (5 cm\'ye kadar)', 60, 1, 'Dövme'], ['Orta boy dövme', 120, 1, 'Dövme'], ['Büyük dövme (seans)', 180, 1, 'Dövme'], ['Yazı dövme', 60, 1, 'Dövme'],
+      ['Dövme kapatma', 120, 1, 'Dövme'], ['Tasarım görüşmesi', 30, 0, 'Dövme'], ['Rötuş', 30, 0, 'Dövme'],
+      ['Kulak piercing', 15, 0, 'Piercing'], ['Burun piercing', 15, 0, 'Piercing'], ['Göbek piercing', 20, 0, 'Piercing'], ['Dövme silme (lazer)', 30, 1, 'Silme'],
+    ],
+    pet: [
+      ['Muayene', 20, 0, 'Veteriner'], ['Karma aşı', 15, 0, 'Veteriner'], ['Kuduz aşısı', 15, 0, 'Veteriner'], ['İç-dış parazit', 15, 0, 'Veteriner'],
+      ['Mikroçip', 15, 0, 'Veteriner'], ['Kısırlaştırma', 120, 1, 'Veteriner'], ['Diş taşı temizliği', 60, 1, 'Veteriner'],
+      ['Kedi tıraşı', 60, 1, 'Pet kuaför'], ['Köpek tıraşı (küçük ırk)', 60, 0, 'Pet kuaför'], ['Köpek tıraşı (büyük ırk)', 120, 1, 'Pet kuaför'], ['Banyo + tarama', 45, 1, 'Pet kuaför'], ['Tırnak kesimi', 15, 0, 'Pet kuaför'],
+    ],
+    oto: [
+      ['Dış yıkama', 20, 0, 'Yıkama'], ['İç dış yıkama', 45, 0, 'Yıkama'], ['Detaylı iç temizlik', 120, 1, 'Yıkama'], ['Motor yıkama', 30, 0, 'Yıkama'], ['Koltuk yıkama', 120, 1, 'Yıkama'],
+      ['Pasta cila', 180, 1, 'Bakım'], ['Seramik kaplama', 240, 1, 'Bakım'], ['Far temizliği', 45, 0, 'Bakım'], ['Yağ değişimi', 30, 1, 'Bakım'], ['Lastik değişimi', 30, 0, 'Bakım'],
+    ],
+    ders: [
+      ['Deneme dersi', 40, 0, 'Ders'], ['Birebir ders (60 dk)', 60, 0, 'Ders'], ['Birebir ders (90 dk)', 90, 0, 'Ders'], ['Online ders', 60, 0, 'Ders'], ['Grup dersi', 90, 0, 'Ders'],
+      ['LGS hazırlık', 60, 0, 'Sınav hazırlık'], ['YKS hazırlık', 60, 0, 'Sınav hazırlık'], ['İngilizce konuşma', 60, 0, 'Dil'], ['Müzik dersi', 45, 0, 'Sanat ve müzik'], ['Resim dersi', 60, 0, 'Sanat ve müzik'],
+    ],
   };
   const DURS = [10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180, 210, 240];
   function priceListHtml() {
@@ -1754,7 +1839,7 @@
         <div class="two"><div><label for="cl-from">İlk gün</label><input id="cl-from" name="from" type="date" min="${today()}" value="${today()}"></div>
         <div><label for="cl-to">Son gün</label><input id="cl-to" name="to" type="date" min="${today()}" value="${today()}"></div></div>
         <label for="cl-note">Not (isteğe bağlı)</label><input id="cl-note" name="note" maxlength="80" placeholder="Örn. Bayram, yıllık izin">
-        <p class="hint">Bu günlerde müşteri o ${Wm().proAbl} (ya da ${Wm().shop}${Wm().key === 'berber' ? 'dan' : 'dan'}) online randevu alamaz. Var olan randevular silinmez.</p>
+        <p class="hint">Bu günlerde müşteri o ${Wm().proAbl} (ya da ${Wm().shopAbl}) online randevu alamaz. Var olan randevular silinmez.</p>
         <button class="btn sec">İzni ekle</button></form></section>`;
   }
   function dealsHtml() {
@@ -1878,7 +1963,7 @@
       <label for="p-phone">${Wm().Shop} telefonu</label><input id="p-phone" name="phone" type="tel" inputmode="tel" value="${esc(fmtPhone(s.phone))}" placeholder="05xx xxx xx xx">
       <label for="p-ig">Instagram kullanıcı adı</label><input id="p-ig" name="instagram" maxlength="60" value="${esc(s.instagram)}" placeholder="@kullaniciadi">
       <button class="btn">Bilgileri kaydet</button></form>
-      <p class="${s.lat != null ? 'okc' : 'mut'}" style="margin-top:16px">${s.lat != null ? 'Konum kaydedildi. Müşteriler mesafeyi ve yol tarifini görebilir.' : `Konum kaydedilmedi. ${Wm().Shop}dayken aşağıdaki düğmeye dokun.`}</p>
+      <p class="${s.lat != null ? 'okc' : 'mut'}" style="margin-top:16px">${s.lat != null ? 'Konum kaydedildi. Müşteriler mesafeyi ve yol tarifini görebilir.' : `Konum kaydedilmedi. ${capTr(Wm().shopLoc)}yken aşağıdaki düğmeye dokun.`}</p>
       <button class="btn sec" data-act="locate" data-v="">${Wm().ShopGen} konumunu bu telefondan al</button></section>
 
     <section class="card" id="s-photos"><h2 style="margin-top:0">Fotoğraflar</h2>
@@ -2149,7 +2234,7 @@
       lab('o-name', `${c.Shop} adı`); lab('o-phone', `${c.Shop} telefonu (isteğe bağlı, müşteriler görür)`);
       lab('o-staff', `${c.ProsPoss} (isteğe bağlı; sen de çalışıyorsan kendi adını da yaz)`);
       f.querySelector('#o-staff').placeholder = c.crewPh;
-      f.querySelector('#o-name').placeholder = c.key === 'berber' ? 'Örn. Makas & Ustura' : c.key === 'kuafor' ? 'Örn. Işıl Kuaför' : 'Örn. Lavanta Güzellik';
+      f.querySelector('#o-name').placeholder = NAME_PH[c.key] || '';
       const hint = f.querySelector('.cat-pick + .hint'); if (hint) hint.textContent = `Fiyat listesindeki hazır hizmetler ve ekrandaki kelimeler türüne göre gelir (örneğin ${c.pros}). Sonra Ayarlar'dan değiştirebilirsin.`;
       const b = f.querySelector('button.btn'); if (b) b.textContent = `${c.ShopAcc} oluştur`;
     },
@@ -2244,7 +2329,7 @@
         toast(`Sonraki ${rows.length} tekrar iptal edildi. Bu randevu duruyor.`);
       });
     },
-    'staff-invite': (btn) => busy(btn, async () => { await api.rpc('staff_invite', { p_staff: btn.dataset.v }); await refreshMy(); toast(`Davet kodu hazır. WhatsApp ile ${Wm().key === 'berber' ? 'ustana' : Wm().key === 'kuafor' ? 'kuaförüne' : 'uzmanına'} gönder.`); }),
+    'staff-invite': (btn) => busy(btn, async () => { await api.rpc('staff_invite', { p_staff: btn.dataset.v }); await refreshMy(); toast(`Davet kodu hazır. WhatsApp ile ${Wm().proPossDat} gönder.`); }),
     'staff-unlink': (btn) => { if (!twoStep(btn)) return; busy(btn, async () => { await api.del('staff_accounts', `staff_id=eq.${btn.dataset.v}`); await refreshMy(); toast(`${Wm().ProGen} hesap bağlantısı kaldırıldı.`); }); },
     'slot-pick': (btn) => {
       const [staff, t] = btn.dataset.v.split('|');
