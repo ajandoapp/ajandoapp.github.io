@@ -54,6 +54,7 @@ for x in select * from jsonb_array_elements(j->'s') loop
   end loop;
 end loop;
 end $$;
+update public.shops set is_active = true, reviewed_at = now(), accepting = true where slug like 'demo-%';
 select 'Örnek işletmeler hazır: ' || count(*) || ' işletme yayında' as sonuc from public.shops where slug like 'demo-%' and is_active;
 """
 open('../kurulum/demo-ekle.txt','w').write("-- Örnek işletmeler (Aralık 2026 Ankara fiyatlarıyla). Gerçek değildir; uygulamada 'Örnek işletme' diye işaretlenir.\n"+sql)
