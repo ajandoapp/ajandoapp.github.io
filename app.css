@@ -366,8 +366,36 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .cat-opt .cat-ic { font-size: 28px; line-height: 1; }
 .cat-opt:has(input:checked) { border-color: var(--red); background: color-mix(in srgb, var(--red) 8%, transparent); }
 .cat-opt:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
-.cat-chips { margin: 4px 0 12px; flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
-.cat-chips .chip { flex: none; scroll-snap-align: start; }
+/* Tür seçici */
+.cat-berber { --tc: #C7D7EE; } .cat-kuafor { --tc: #F2D3E2; } .cat-guzellik { --tc: #F7DCCB; } .cat-spa { --tc: #DCE6CF; } .cat-pilates { --tc: #F9D9CB; }
+.cat-saglik { --tc: #CFE6F2; } .cat-dovme { --tc: #D9D4E4; } .cat-pet { --tc: #FBE3BE; } .cat-oto { --tc: #CBE3E0; } .cat-ders { --tc: #DDD8F0; }
+.cat-grid-wrap { margin: 4px 0 14px; }
+.cat-q { font-weight: 800; font-size: 17px; margin: 0 0 8px; }
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.cat-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left;
+  min-height: 64px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+.cat-tile .cat-ic { grid-row: 1 / 3; }
+.cat-tile b { font-size: 14.5px; line-height: 1.2; }
+.cat-tile small { color: var(--mut); font-size: 12.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cat-tile { grid-template-rows: auto auto; }
+.cat-tile[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.cat-tile:active { transform: scale(.98); }
+.cat-ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--tc, var(--line)); font-size: 22px; }
+.cat-bar { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; margin: 4px 0 8px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--line); }
+.cat-bar-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cat-bar-tx small { color: var(--mut); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-chips { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 6px; margin-bottom: 6px; }
+.quick-chips .chip { flex: none; min-height: 40px; padding: 6px 14px; font-size: 14px; }
+.linkish { margin-top: 8px; background: none; border: 0; padding: 6px 0; color: var(--blue); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.badge.demo { background: #ECE6F7; color: #4B3A78; }
+.badge.cls { background: #E2EEFB; color: #1F4E8C; }
+.demo-note { background: #F3EFFB; color: #3A2E5C; border: 1px solid #D6CCEE; border-radius: 12px; padding: 10px 12px; font-size: 14.5px; }
+@media (prefers-color-scheme: dark) {
+  .cat-berber { --tc: #23334A; } .cat-kuafor { --tc: #3E2433; } .cat-guzellik { --tc: #432B20; } .cat-spa { --tc: #2B3622; } .cat-pilates { --tc: #452A1F; }
+  .cat-saglik { --tc: #1E3644; } .cat-dovme { --tc: #2F2A3B; } .cat-pet { --tc: #45331A; } .cat-oto { --tc: #1D3836; } .cat-ders { --tc: #2D2945; }
+  .badge.demo { background: #2E2547; color: #CFC2F2; } .badge.cls { background: #1A2E48; color: #A8C8F0; }
+  .demo-note { background: #221C33; color: #DCD3F5; border-color: #3E3460; }
+}
 .cat-tag { margin: 2px 0 4px; font-size: 14px; font-weight: 600; color: var(--mut, #4A5668); }
 .pl-g { grid-column: 1 / -1; margin: 18px 0 4px; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--mut, #4A5668); }
 .pl-g:first-child { margin-top: 4px; }
@@ -406,3 +434,6 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .blast-li { padding: 8px 0; border-top: 1px solid var(--line); }
 .price-age { color: var(--ok); }
 #blast textarea { width: 100%; }
+.cl-week { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.cl-week li { padding: 6px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 14px; }
+.cl-more summary { cursor: pointer; font-weight: 700; padding: 10px 0; color: var(--blue); }

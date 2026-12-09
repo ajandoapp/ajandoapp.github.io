@@ -137,7 +137,7 @@ function indexPage(byCat) {
 
 const res = await fetch(`${API}/rest/v1/rpc/public_pages`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: '{}' });
 if (!res.ok) { console.error('Sunucu cevabı', res.status, await res.text()); process.exit(1); }
-const shops = (await res.json()).filter((s) => s.slug && /^[a-z0-9-]+$/.test(s.slug));
+const shops = (await res.json()).filter((s) => s.slug && /^[a-z0-9-]+$/.test(s.slug) && !s.slug.startsWith('demo-'));
 
 for (const d of ['i', 'bul']) rmSync(join(OUT, d), { recursive: true, force: true });
 const pages = [];

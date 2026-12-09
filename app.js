@@ -14,7 +14,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TL = (n) => `${Number(n || 0).toLocaleString('tr-TR')} ₺`;
   // "...'den başlayan" fiyat (saç uzunluğuna, bölgeye göre değişen hizmetler)
-  const TLf = (v) => (v && v.price_from ? `${TL(v.price)}'den` : TL(v ? v.price : 0));
+  const TLf = (v) => (v && v.price_from ? `${TL(v.price)}'den` : v && v.price === 0 ? 'Ücretsiz' : TL(v ? v.price : 0));
 
   // İşletme türleri: berber, kuaför, güzellik, spa, pilates, sağlık, dövme, veteriner, oto, ders. Ekrandaki kelimeler türe göre değişir.
   const CATS = {
@@ -587,7 +587,8 @@
   // ===================================================================
   async function loadDiscover(force) {
     if (!S.disc || force || Date.now() - S.discAt > 60000) {
-      S.disc = await api.rpc('discover_v3')
+      S.disc = await api.rpc('discover_v4')
+        .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('discover_v3'); throw e; })
         .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('discover_v2'); throw e; })
         .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('discover'); throw e; });
       S.discAt = Date.now();
@@ -600,7 +601,7 @@
     const me = S.loc && S.loc.c;
     const term = S.search.trim().toLocaleLowerCase('tr');
     let list = (S.disc || []).map((x) => ({ ...x, km: me && x.lat != null && x.lng != null ? km(me, [x.lat, x.lng]) : null, fav: f.includes(x.id) }));
-    if (term) list = list.filter((x) => `${x.name} ${x.district} ${x.address}`.toLocaleLowerCase('tr').includes(term));
+    if (term) list = list.filter((x) => `${x.name} ${x.district} ${x.address} ${x.svc || ''}`.toLocaleLowerCase('tr').includes(term));
     const C = S.cat || '';
     const hasCat = (S.disc || []).some((x) => 'category' in x);
     if (C && hasCat) list = list.filter((x) => (x.category || 'berber') === C);
@@ -611,6 +612,7 @@
     if (F.open) list = list.filter((x) => nowOpen(x.hours));
     if (F.today) list = list.filter((x) => x.next_free && dateOf(x.next_free) === today());
     if (F.deal) list = list.filter((x) => x.off_peak);
+    if (F.cls) list = list.filter((x) => x.has_classes);
     if (F.price === 'lt500') list = list.filter((x) => priceOf(x) != null && priceOf(x) < 500);
     if (F.price === 'mid') list = list.filter((x) => priceOf(x) != null && priceOf(x) >= 500 && priceOf(x) <= 800);
     if (F.price === 'gt800') list = list.filter((x) => priceOf(x) != null && priceOf(x) > 800);
@@ -624,10 +626,7 @@
     const mine = S.loc && !PLACES[S.loc.name] ? `<option selected>${esc(S.loc.name)}</option>` : '';
     const bizUser = !BIZ && api.session && api.session.access_token;
     return `${bizUser ? `<aside class="card biz-cta biz-top"><p><b>İşletme hesabınla girişlisin.</b></p><p class="mut">İşletmeni artık ayrı uygulamadan yönetiyorsun: Ajando İşletme. Açınca ana ekrana ekle.</p><a class="btn" href="isletme/#/berber">Ajando İşletme'yi aç</a></aside>` : ''}<h1>${W ? W.find : 'Randevu al'}</h1>
-    ${hasCat ? `<div class="chips cat-chips" role="group" aria-label="İşletme türü">
-      <button class="chip" aria-pressed="${!C}" data-act="cat" data-v="">Hepsi</button>
-      ${Object.values(CATS).filter((c) => c.key === C || ['berber', 'kuafor', 'guzellik'].includes(c.key) || (S.disc || []).some((x) => x.category === c.key)).map((c) => `<button class="chip" aria-pressed="${C === c.key}" data-act="cat" data-v="${c.key}"><span aria-hidden="true">${c.icon} </span>${c.label}</button>`).join('')}
-    </div>` : ''}
+    ${hasCat ? catPickerHtml(C) : ''}
     <div class="row" style="align-items:flex-end">
       <div style="flex:1 1 180px"><label for="loc">Konumun</label><select id="loc">${mine}${locOpts}</select></div>
       <button class="sm" data-act="gps" data-v="">Konumumu kullan</button>
@@ -643,6 +642,7 @@
       ${rich ? `<button class="chip" aria-pressed="${!!F.open}" data-act="filt" data-v="open">Şu an açık</button>` : ''}
       <button class="chip" aria-pressed="${!!F.today}" data-act="filt" data-v="today">Bugün boş saati var</button>
       ${rich ? `<button class="chip" aria-pressed="${!!F.deal}" data-act="filt" data-v="deal">İndirimli saat</button>` : ''}
+      ${(S.disc || []).some((x) => x.has_classes) ? `<button class="chip" aria-pressed="${!!F.cls}" data-act="filt" data-v="cls">Grup dersi var</button>` : ''}
     </div>
     <div class="row" style="align-items:flex-end;gap:8px">
       ${rich ? `<div style="flex:1 1 160px"><label for="price-f">${W ? W.mainPrice : 'Başlangıç fiyatı'}</label><select id="price-f"><option value="">Hepsi</option><option value="lt500" ${F.price === 'lt500' ? 'selected' : ''}>500 ₺ altı</option><option value="mid" ${F.price === 'mid' ? 'selected' : ''}>500–800 ₺</option><option value="gt800" ${F.price === 'gt800' ? 'selected' : ''}>800 ₺ üstü</option></select></div>` : ''}
@@ -655,14 +655,38 @@
     <ul class="plain" id="shop-list" aria-live="polite">${list.map(shopCard).join('') || `<li class="card empty"><p><b>${term ? 'Aramana uyan yer yok.' : W ? `Bu bölgede henüz ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz listede işletme yok.'}</b></p><p class="mut">İşletme sahibi misin? <a href="${ROOT}isletme/">Ajando İşletme</a> ile ücretsiz ekle.</p></li>`}</ul>
     <aside class="card biz-cta"><p><b>Randevuyla mı çalışıyorsun?</b></p><p class="mut">Berber, kuaför, klinik, stüdyo, oto yıkama… İşletmeni ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Ajando İşletme'yi aç</a></aside>`;
   }
+  // Tür seçici: seçili tür yokken kutucuk ızgarası, seçiliyken tek satır + "Değiştir"
+  const CAT_SUB = {
+    berber: 'Saç, sakal, cilt bakımı', kuafor: 'Fön, boya, kesim, topuz', guzellik: 'Cilt, tırnak, kirpik, lazer epilasyon',
+    spa: 'Masaj, hamam, refleksoloji', pilates: 'Reformer, mat, yoga, grup dersi', saglik: 'Diyetisyen, fizyoterapi, psikolog',
+    dovme: 'Dövme, piercing, silme', pet: 'Veteriner, aşı, pet kuaför', oto: 'Yıkama, detaylı temizlik, cila', ders: 'Özel ders, kurs, grup dersi',
+  };
+  const QUICK = { guzellik: ['Lazer epilasyon', 'Cilt bakımı', 'Kirpik', 'Kalıcı oje'], pilates: ['Reformer', 'Yoga', 'Mat pilates'], saglik: ['Diyetisyen', 'Fizyoterapi', 'Psikolojik'], ders: ['LGS', 'YKS', 'Müzik', 'İngilizce'], pet: ['Aşı', 'Tıraş'], spa: ['Thai', 'Aromaterapi', 'Hamam'] };
+  function catPickerHtml(C) {
+    const n = (k) => (S.disc || []).filter((x) => (x.category || 'berber') === k).length;
+    const cats = Object.values(CATS);
+    if (C && !S.catOpen) {
+      const W = catOf(C);
+      const term = S.search.trim().toLocaleLowerCase('tr');
+      const quick = (QUICK[C] || []).map((t) => `<button class="chip sm-chip" aria-pressed="${term === t.toLocaleLowerCase('tr')}" data-act="quick" data-v="${esc(t)}">${esc(t)}</button>`).join('');
+      return `<div class="cat-bar cat-${C}"><span class="cat-ic" aria-hidden="true">${W.icon}</span><span class="cat-bar-tx"><b>${W.label}</b><small>${n(C)} yer · ${CAT_SUB[C] || ''}</small></span><button class="sm" data-act="cat-open" data-v="">Değiştir</button></div>
+      ${quick ? `<div class="chips quick-chips" role="group" aria-label="Hızlı arama">${quick}</div>` : ''}`;
+    }
+    const tile = (c) => `<button class="cat-tile cat-${c.key}" aria-pressed="${C === c.key}" data-act="cat" data-v="${c.key}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${c.label}</b><small>${n(c.key) ? `${n(c.key)} yer · ` : ''}${CAT_SUB[c.key] || ''}</small></button>`;
+    return `<section class="cat-grid-wrap" aria-label="İşletme türü"><p class="cat-q">Ne arıyorsun?</p>
+      <div class="cat-grid">${cats.map(tile).join('')}</div>
+      ${C ? '<button class="linkish" data-act="cat" data-v="">Tüm türleri listele</button>' : ''}</section>`;
+  }
+  const isDemo = (x) => /^demo-/.test(x.slug || '');
   function shopCard(x) {
     const thumb = x.photo ? `<img class="thumb" src="${esc(api.photoUrl(x.photo))}" alt="" loading="lazy">` : `<div class="thumb ph" aria-hidden="true">${esc(x.name.trim()[0] || '?')}</div>`;
     const rating = x.review_count ? `<span class="stars">★ ${String(x.rating).replace('.', ',')}</span> (${x.review_count} yorum)` : 'Henüz yorum yok';
     const free = !x.accepting ? '<span class="hot">Şu an online randevu almıyor</span>' : x.next_free ? `İlk boş saat: <b>${esc(nextFreeLabel(x.next_free))}</b>` : 'Önümüzdeki 7 gün dolu';
     return `<li class="card shop-li"><a class="shop-card" href="#/b/${esc(x.slug)}">${thumb}<div>
-      <div class="row"><h2>${esc(x.name)}</h2>${x.fav ? '<span class="badge fav">Favorin</span>' : ''}</div>
+      <div class="row"><h2>${esc(x.name)}</h2>${x.fav ? '<span class="badge fav">Favorin</span>' : ''}${isDemo(x) ? '<span class="badge demo">Örnek işletme</span>' : ''}</div>
       ${!S.cat && x.category ? `<p class="cat-tag"><span aria-hidden="true">${catOf(x.category).icon} </span>${catOf(x.category).label}</p>` : ''}
-      ${x.off_peak || (x.hours && nowOpen(x.hours)) ? `<p class="tags">${x.hours && nowOpen(x.hours) ? '<span class="badge open">Şu an açık</span>' : ''}${x.off_peak ? '<span class="badge deal">İndirimli saat</span>' : ''}</p>` : ''}
+      ${x.off_peak || x.has_classes || (x.hours && nowOpen(x.hours)) ? `<p class="tags">${x.hours && nowOpen(x.hours) ? '<span class="badge open">Şu an açık</span>' : ''}${x.off_peak ? '<span class="badge deal">İndirimli saat</span>' : ''}${x.has_classes ? '<span class="badge cls">Grup dersi</span>' : ''}</p>` : ''}
+      ${x.min_price ? `<p class="mut">${TL(x.min_price)}'den başlayan fiyatlar</p>` : ''}
       <p class="mut">${esc(x.district || x.address || '')}${x.km != null ? `, ${fmtKm(x.km)}` : ''}</p>
       <p class="mut">${rating}</p><p>${free}</p></div><span class="go" aria-hidden="true">›</span></a>
       <div class="acts">
@@ -699,7 +723,7 @@
     if (!list.length) return '';
     const me = store.get('rv_me', null) || {};
     let lastDay = '';
-    const rows = list.map((c) => {
+    const row = (c) => {
       const left = c.capacity - c.taken;
       const d = dateOf(c.starts_at);
       const head = d !== lastDay ? `<li class="cl-day">${esc(relDay(d))}</li>` : '';
@@ -713,8 +737,22 @@
           <label for="cp-${esc(c.id)}">Cep telefonun</label><input id="cp-${esc(c.id)}" name="phone" type="tel" inputmode="tel" required placeholder="05xx xxx xx xx" autocomplete="tel" value="${me.phone ? esc(fmtPhone(me.phone)) : ''}">
           <p class="hint">Numaran sadece ${esc(W.shopDat)} görünür.</p>
           <button class="btn">Yerimi ayır</button></form></details>` : ''}</li>`;
-    }).join('');
-    return `<h2>Grup dersleri</h2><p class="hint">Kontenjanlı dersler. Yer varsa hemen yazılabilirsin.</p><ul class="plain card cl-list">${rows}</ul>`;
+    };
+    // Önce 7 gün; sonrası katlanır. Üstte haftalık program özeti.
+    const lim = Date.now() + 7 * 864e5;
+    const near = list.filter((c) => new Date(c.starts_at) < lim);
+    const later = list.filter((c) => new Date(c.starts_at) >= lim);
+    const DOW = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+    const seen = new Map();
+    list.forEach((c) => { const t = new Date(c.starts_at); const k = `${(t.getDay() + 6) % 7}|${hm(c.starts_at)}|${c.title}`; if (!seen.has(k)) seen.set(k, `<li><b>${DOW[t.getDay()]} ${esc(hm(c.starts_at))}</b> ${esc(c.title)}</li>`); });
+    const week = [...seen.entries()].sort((x, y) => x[0].localeCompare(y[0])).map((e) => e[1]).join('');
+    const nearRows = near.map(row).join('');
+    lastDay = '';
+    const laterRows = later.map(row).join('');
+    return `<h2>Grup dersleri</h2><p class="hint">Kontenjanlı dersler. Yer varsa hemen yazılabilirsin.</p>
+      ${seen.size > 1 ? `<ul class="plain cl-week" aria-label="Haftalık program">${week}</ul>` : ''}
+      <ul class="plain card cl-list">${nearRows || '<li class="mut">Bu hafta ders yok.</li>'}</ul>
+      ${laterRows ? `<details class="cl-more"><summary>Sonraki haftalar (${later.length} ders)</summary><ul class="plain card cl-list">${laterRows}</ul></details>` : ''}`;
   }
   // "Fiyatlar 3 gün önce güncellendi": müşteri fiyatın güncel olduğunu görsün
   function pricesAge(services) {
@@ -754,6 +792,7 @@
     return `<a class="back" href="#/">‹ Geri</a>
     ${pics ? `<div class="pics hero">${pics}</div>` : ''}
     <h1>${esc(s.name)}</h1>
+    ${isDemo(s) ? '<p class="demo-note" role="note"><b>Örnek işletme.</b> Uygulamanın nasıl çalıştığını göstermek için eklendi; gerçek bir yer değil. Fiyatlar Aralık 2026 Ankara ortalamalarından alındı. Burada aldığın randevu ya da ders kaydı kimseye ulaşmaz.</p>' : ''}
     <p class="cat-tag"><span aria-hidden="true">${W.icon} </span>${W.label}</p>
     <p class="mut">${esc([s.address, s.district, s.city].filter(Boolean).join(', '))}</p>
     <p>${avg ? `<span class="stars">★ ${avg}</span> (${reviews.length} yorum)` : '<span class="mut">Henüz yorum yok</span>'}</p>
@@ -884,7 +923,7 @@
         <input id="c-name" name="name" required minlength="2" maxlength="60" autocomplete="name" value="${esc(me.name)}">
         <label for="c-phone">Cep telefonun</label>
         <input id="c-phone" name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="05xx xxx xx xx" value="${esc(me.phone ? fmtPhone(me.phone) : '')}">
-        <label for="c-note">Nasıl bir kesim istiyorsun? (isteğe bağlı)</label>
+        <label for="c-note">${['berber', 'kuafor'].includes(s.category) ? 'Nasıl bir kesim istiyorsun?' : 'Eklemek istediğin bir not var mı?'} (isteğe bağlı)</label>
         <textarea id="c-note" name="note" maxlength="200" rows="2" placeholder="${catOf(s.category).reqPh}">${esc((store.get('rv_notes', {}) || {})[b.slug] || '')}</textarea>
         <label class="chk"><input type="checkbox" name="remember" checked>Bilgilerimi bu telefonda hatırla</label>
         <p class="hint">Adın, telefonun ve isteğin sadece bu randevu için işletmeyle paylaşılır. <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p>
@@ -2456,7 +2495,9 @@
       }
     }),
     'new-bk': () => { S.bk.slug = null; render({ force: true }); },
-    cat: (btn) => { S.cat = btn.dataset.v; store.set('rv_cat', S.cat); redraw(); },
+    cat: (btn) => { S.cat = btn.dataset.v; S.catOpen = false; S.search = ''; store.set('rv_cat', S.cat); redraw(); },
+    'cat-open': () => { S.catOpen = true; redraw(); },
+    quick: (btn) => { const t = btn.dataset.v.toLocaleLowerCase('tr'); S.search = S.search.trim().toLocaleLowerCase('tr') === t ? '' : t; redraw(); },
     // Kayıtta tür seçilince formu silmeden kelimeleri değiştir
     'onb-cat': (el) => {
       S.onbCat = el.value;

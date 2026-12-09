@@ -68,7 +68,7 @@ const ok = (c, msg) => { if (!c) throw new Error('BAŞARISIZ: ' + msg); console.
   await c.goto(`${BASE}/#/`);
   await c.waitForSelector('.shop-card');
   ok(await c.$('[data-act="cat"][data-v="pilates"]'), 'keşfette "Pilates ve yoga" çipi var');
-  ok(!(await c.$('[data-act="cat"][data-v="oto"]')), 'işletmesi olmayan tür çipi gizli');
+  ok(await c.$('.cat-tile[data-v="oto"]'), 'tüm türler kutucuk olarak görünüyor'); await c.click('[data-act="cat"][data-v="pilates"]'); ok(await c.$('.cat-bar'), 'tür seçince tek satır + Değiştir'); await c.click('[data-act="cat-open"]'); ok(await c.$('.cat-grid'), 'Değiştir ızgarayı açıyor');
   await c.click('[data-act="cat"][data-v="pilates"]');
   await c.waitForFunction(() => document.querySelector('h1').textContent.includes('Stüdyo bul'));
   await shot(c, 'kesfet-pilates');

@@ -56,3 +56,8 @@ grant usage, select on all sequences in schema net to anon, authenticated, servi
 create extension if not exists pgcrypto;
 -- Yerel test: anında bildirim sahte anahtarlarla kuyruğa düşer (net.calls)
 insert into vault.secrets(name, secret) values ('bk_push_url', 'https://push.test/fn'), ('bk_vapid_public', 'pub'), ('bk_vapid_private', 'priv') on conflict (name) do nothing;
+-- örnek işletme kurulumu (kurulum/demo-ekle.txt) için gerçek auth.users sütunları
+alter table auth.users add column if not exists instance_id uuid, add column if not exists aud text, add column if not exists role text,
+  add column if not exists raw_app_meta_data jsonb, add column if not exists raw_user_meta_data jsonb, add column if not exists created_at timestamptz,
+  add column if not exists updated_at timestamptz, add column if not exists confirmation_token text, add column if not exists recovery_token text,
+  add column if not exists email_change_token_new text, add column if not exists email_change text;
