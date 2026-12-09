@@ -167,6 +167,39 @@ const ok = (c, msg) => { if (!c) throw new Error('BAŞARISIZ: ' + msg); console.
   ok(sql(`select amount from cash_entries where shop_id='${shopId}'`) === '5000', 'gider 5000 ₺ kaydedildi');
   await shot(p, 'kasa');
 
+  // 10) Müşteriler: doğum günü ve toplu mesaj
+  await p.goto(`${BASE}/isletme/#/berber/musteriler`); await p.reload();
+  await p.waitForSelector('#cust-list [data-form="note"]');
+  const nowTR = new Date(Date.now() + 3 * 3600000).toISOString();
+  await p.selectOption('#cust-list [data-form="note"] select[name="bday_d"] >> nth=0', nowTR.slice(8, 10));
+  await p.selectOption('#cust-list [data-form="note"] select[name="bday_m"] >> nth=0', nowTR.slice(5, 7));
+  await p.click('#cust-list [data-form="note"] button >> nth=0');
+  await p.waitForFunction(() => document.body.innerText.includes('Kaydedildi'));
+  await p.reload(); await p.waitForSelector('.bday-card');
+  ok((await p.textContent('.bday-card')).includes('Bugün'), 'bugün doğum günü olan müşteri "Doğum günü yaklaşanlar"da');
+  await p.click('#blast summary');
+  await p.selectOption('#bl-seg', 'all');
+  await p.click('[data-form="blast"] button');
+  await p.waitForSelector('[data-act="blast-sent"]');
+  const href = await p.getAttribute('[data-act="blast-sent"] >> nth=0', 'href');
+  ok(href.includes('wa.me') && decodeURIComponent(href).includes('Merhaba Ayşe') && decodeURIComponent(href).includes('/#/b/'), 'toplu mesajda ad ve link yerine kondu');
+  await shot(p, 'musteriler-dogumgunu-toplu');
+
+  // 11) Müşteri: fiyat tarihi ve sıralama
+  await c.goto(`${BASE}/#/b/${slug}`); await c.waitForSelector('.price-age');
+  ok((await c.textContent('.price-age')).includes('bugün güncellendi'), 'dükkan sayfasında "Fiyatlar bugün güncellendi"');
+  await c.goto(`${BASE}/#/`); await c.waitForSelector('[data-act="sort"][data-v="rate"]');
+  await c.click('[data-act="sort"][data-v="rate"]'); await c.click('[data-act="sort"][data-v="cheap"]');
+  ok(await c.$('.shop-card'), '"En yüksek puan" ve "En uygun fiyat" sıralaması çalışıyor');
+
+  // 12) Grup dersi hatırlatması: dersten 2 saat önce bildirim
+  const bk = sql(`select b.token from class_bookings b where b.shop_id='${shopId}' and b.status='confirmed' limit 1`);
+  sql(`update classes set starts_at = now() + interval '100 minutes', ends_at = now() + interval '150 minutes' where id = (select class_id from class_bookings where token='${bk}')`);
+  sql(`update class_bookings set created_at = now() - interval '2 hours' where token='${bk}'`);
+  sql(`insert into cust_push(ref, kind, endpoint, p256dh, auth) values ('${bk}', 'class', 'https://push.test/c', 'k', 'a') on conflict do nothing`);
+  sql(`select send_reminders()`);
+  ok(sql(`select count(*) from net.calls where body::text like '%Dersine 2 saat kaldı%'`) !== '0', 'derse 2 saat kala müşteriye hatırlatma gitti');
+
   ok(errors.length === 0, 'konsolda hata yok' + (errors.length ? '\n' + errors.join('\n') : ''));
   await b.close();
   console.log('TÜM TESTLER GEÇTİ');

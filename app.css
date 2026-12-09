@@ -398,3 +398,11 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .cl-own[open] > summary { margin-bottom: 10px; }
 .cb-row { padding: 8px 0; border-top: 1px solid var(--line); align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 380px) { .row2 { grid-template-columns: 1fr; } }
+/* Doğum günü, toplu mesaj, fiyat tarihi */
+.bday { border: 0; padding: 0; margin: 10px 0 0; }
+.bday legend { font-weight: 600; font-size: 14px; padding: 0; margin-bottom: 4px; }
+.bday-card li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.bday-card li:last-child { border-bottom: 0; }
+.blast-li { padding: 8px 0; border-top: 1px solid var(--line); }
+.price-age { color: var(--ok); }
+#blast textarea { width: 100%; }
