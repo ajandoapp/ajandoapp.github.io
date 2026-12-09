@@ -56,7 +56,7 @@ def where(params, args):
         col = ident(k)
         if op == 'in':
             items = [x.strip().strip('"') for x in val.strip('()').split(',') if x.strip()]
-            sql = '%s = any(%%s)' % col
+            sql = '%s::text = any(%%s)' % col
             args.append(items)
         elif op == 'is':
             sql = '%s is %s' % (col, {'null': 'null', 'true': 'true', 'false': 'false'}[val])
@@ -155,6 +155,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {'sent': 0})
             return self.static(p)
         except psycopg2.Error as e:
+            print('HATA', self.path, pg_error(e), flush=True)
             code = 409 if e.pgcode in ('23505', '23P01') else 403 if e.pgcode == '42501' else 400
             return self.send(code, pg_error(e))
         except ValueError as e:

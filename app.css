@@ -374,3 +374,27 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .pl-from { grid-column: 1 / -1; justify-self: start; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut, #4A5668); white-space: normal; }
 .pl-from input { width: 18px; height: 18px; margin: 0; }
 @media (max-width: 380px) { .cat-pick { grid-template-columns: 1fr; } .cat-opt { flex-direction: row; min-height: 0; justify-content: flex-start; } }
+
+/* Grup dersleri ve kasa */
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.neg { color: var(--red); } .pos { color: var(--ok); }
+.kasa-sum li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.kasa-sum li.net { border-bottom: 0; font-size: 18px; padding-top: 12px; }
+.cash-add, .cl-join, .cl-new { margin-top: 12px; }
+.cash-add > summary, .cl-join > summary, .cl-new > summary { display: inline-flex; list-style: none; cursor: pointer; }
+.cash-add > summary::-webkit-details-marker, .cl-join > summary::-webkit-details-marker, .cl-new > summary::-webkit-details-marker { display: none; }
+.cash-list { margin-top: 14px; }
+.cash-list li { padding: 10px 0; border-top: 1px solid var(--line); align-items: flex-start; }
+.cash-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
+.cl-list { padding: 4px 18px; }
+.cl-list .cl-day { padding: 14px 0 2px; font-weight: 700; color: var(--mut, #4A5668); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; }
+.cl-list .cl-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cl-list .cl-item:last-child { border-bottom: 0; }
+.cl-list .row > div { min-width: 0; }
+.cl-dayh { margin: 18px 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--mut, #4A5668); }
+.cl-own { margin-bottom: 10px; }
+.cl-own > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+.cl-own > summary::-webkit-details-marker { display: none; }
+.cl-own[open] > summary { margin-bottom: 10px; }
+.cb-row { padding: 8px 0; border-top: 1px solid var(--line); align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 380px) { .row2 { grid-template-columns: 1fr; } }

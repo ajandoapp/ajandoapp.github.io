@@ -108,6 +108,65 @@ const ok = (c, msg) => { if (!c) throw new Error('BAŞARISIZ: ' + msg); console.
   ok((await c.textContent('.verified')).includes('doğrulandı'), 'yorumda "Randevuyla doğrulandı" rozeti var');
   await shot(c, 'yorum-rozet');
 
+  // 8) Grup dersi: stüdyo 2 kişilik ders açar, 2 kişi yazılır, 3. kişiye "dolu" denir
+  await p.goto(`${BASE}/isletme/#/berber/dersler`);
+  await p.waitForSelector('[data-form="class-new"]');
+  ok(await p.$('.tabs a[data-tab="dersler"]'), 'pilates stüdyosunda "Dersler" sekmesi var');
+  await p.fill('#k-title', 'Reformer grup');
+  await p.fill('#k-cap', '2');
+  await p.fill('#k-price', '400');
+  await p.selectOption('#k-weeks', '4');
+  await p.click('[data-form="class-new"] button.btn');
+  await p.waitForFunction(() => document.body.innerText.includes('4 ders açıldı'));
+  ok(Number(sql(`select count(*) from classes where shop_id='${shopId}'`)) === 4, '4 haftalık ders açıldı');
+  await shot(p, 'dersler-isletme');
+  await c.goto(`${BASE}/#/b/${slug}`);
+  await c.waitForSelector('.cl-item');
+  await c.click('.cl-join summary >> nth=0');
+  await c.click('[data-form="joinclass"] button.btn >> nth=0');
+  await c.waitForFunction(() => document.body.innerText.includes('Yerin ayrıldı'));
+  await shot(c, 'ders-katil');
+  const c2 = await (await b.newContext({ viewport: { width: 412, height: 900 }, serviceWorkers: 'block' })).newPage(); watch(c2, 'müşteri2');
+  const join = async (pg, name, phone) => {
+    await pg.goto(`${BASE}/#/b/${slug}`); await pg.waitForSelector('.cl-item');
+    if (!(await pg.$('.cl-join summary'))) return 'kapalı';
+    await pg.click('.cl-join summary >> nth=0');
+    await pg.fill('[data-form="joinclass"] input[name="name"] >> nth=0', name);
+    await pg.fill('[data-form="joinclass"] input[name="phone"] >> nth=0', phone);
+    await pg.click('[data-form="joinclass"] button.btn >> nth=0');
+    await pg.waitForFunction(() => /Yerin ayrıldı|yer kalmadı/.test(document.body.innerText));
+    return (await pg.textContent('body')).includes('Yerin ayrıldı') ? 'ok' : 'dolu';
+  };
+  ok(await join(c2, 'Mehmet Yılmaz', '05331112233') === 'ok', 'ikinci kişi derse yazıldı');
+  const firstClass = sql(`select id from classes where shop_id='${shopId}' order by starts_at limit 1`);
+  ok(sql(`select count(*) from class_bookings where class_id='${firstClass}'`) === '2', 'ilk derste 2/2 kişi');
+  await c2.goto(`${BASE}/#/b/${slug}`); await c2.waitForSelector('.cl-item');
+  ok((await c2.textContent('.cl-item')).includes('Dolu'), 'dolan derste "Dolu" yazıyor, katıl düğmesi yok');
+  await c.goto(`${BASE}/#/randevularim`);
+  await c.waitForSelector('[data-act="cancel-class"]');
+  ok((await c.textContent('body')).includes('Grup derslerin'), 'müşteri ders kaydını Randevularım\'da görüyor');
+  await shot(c, 'randevularim-ders');
+  await p.goto(`${BASE}/isletme/#/berber/dersler`); await p.reload();
+  await p.waitForSelector('.cl-own');
+  ok((await p.textContent('.cl-own')).includes('2/2 kişi'), 'işletme 2/2 kişiyi görüyor');
+  await p.click('.cl-own summary >> nth=0');
+  await p.click('[data-act="cb-mark"] >> nth=0');
+  await p.waitForTimeout(500);
+  ok(sql(`select count(*) from class_bookings where status='attended'`) !== '0', '"Geldi" işaretlendi');
+  await shot(p, 'dersler-katilimci');
+
+  // 9) Kasa: gider ekle, net kazanç düşer
+  await p.goto(`${BASE}/isletme/#/berber/rapor`);
+  await p.waitForSelector('[data-form="cash"]');
+  await p.selectOption('#c-cat', 'gider|Kira');
+  await p.fill('#c-amt', '5.000');
+  await p.fill('#c-note', 'Aralık kirası');
+  await p.click('[data-form="cash"] button.btn');
+  await p.waitForFunction(() => document.body.innerText.includes('Gider kaydedildi'));
+  ok((await p.textContent('.kasa-sum .net')).includes('5.000'), 'net kazanç gideri düşüyor');
+  ok(sql(`select amount from cash_entries where shop_id='${shopId}'`) === '5000', 'gider 5000 ₺ kaydedildi');
+  await shot(p, 'kasa');
+
   ok(errors.length === 0, 'konsolda hata yok' + (errors.length ? '\n' + errors.join('\n') : ''));
   await b.close();
   console.log('TÜM TESTLER GEÇTİ');

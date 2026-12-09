@@ -212,11 +212,18 @@
     OWNS_SHOP: 'Bu hesabın kendi işletmesi var. Çalışan olarak katılmak için başka bir e-postayla kayıt ol.',
     NOT_ALLOWED: 'Bu işlem için yetkin yok.',
     UPLOAD: 'Fotoğraf yüklenemedi. JPG veya PNG bir fotoğraf seç.',
+    CLASS_FULL: 'Bu derste yer kalmadı. Başka bir gün ya da saat seç.',
+    ALREADY_BOOKED: 'Bu telefon numarasıyla bu derse zaten yazıldın.',
+    CLASS_STARTED: 'Bu ders başladı ya da başlamak üzere. Başka bir ders seç.',
+    CLASS_NOT_FOUND: 'Bu ders artık yok. Sayfayı yenile.',
+    CLASS_INVALID: 'Ders bilgilerini kontrol et: ad en az 2 harf, kontenjan 2-200 kişi, saat ve süre dolu olmalı.',
+    CASH_INVALID: 'Tutarı 0\'dan büyük bir sayı olarak yaz.',
     UNKNOWN: 'Bir şeyler ters gitti. Tekrar dene.',
   };
   const KNOWN = ['SLOT_TAKEN', 'HOLD_EXPIRED', 'NAME_INVALID', 'PHONE_INVALID', 'TOO_MANY', 'CANNOT_CANCEL', 'REVIEW_NOT_ALLOWED',
     'ALREADY_REVIEWED', 'REVIEW_INVALID', 'RATING_INVALID', 'DAY_INVALID', 'SHOP_NOT_FOUND', 'STAFF_NOT_IN_SHOP', 'SERVICE_NOT_FOR_STAFF',
-    'NOT_AUTHENTICATED', 'NOT_ADMIN', 'NOSHOW_BLOCKED', 'INVITE_INVALID', 'OWNS_SHOP', 'NOT_ALLOWED'];
+    'NOT_AUTHENTICATED', 'NOT_ADMIN', 'NOSHOW_BLOCKED', 'INVITE_INVALID', 'OWNS_SHOP', 'NOT_ALLOWED',
+    'CLASS_FULL', 'ALREADY_BOOKED', 'CLASS_STARTED', 'CLASS_NOT_FOUND', 'CLASS_INVALID', 'CASH_INVALID'];
   function codeOf(data, status) {
     const d = data && typeof data === 'object' ? data : {};
     const text = [d.message, d.msg, d.error_description, d.error, d.error_code, typeof data === 'string' ? data : ''].filter(Boolean).join(' ');
@@ -463,7 +470,8 @@
     nav.hidden = !owner;
     document.body.classList.toggle('no-tabs', !owner);
     if (!owner) return;
-    const items = [['bugun', '◷', 'Randevular', '#/berber'], ['musteriler', '☺', 'Müşteriler', '#/berber/musteriler'], ['rapor', '▤', 'Rapor', '#/berber/rapor'], ['ayarlar', '⚙', 'Ayarlar', '#/berber/ayarlar']];
+    const items = [['bugun', '◷', 'Randevular', '#/berber'], ['musteriler', '☺', 'Müşteriler', '#/berber/musteriler'], ['rapor', '▤', 'Kasa', '#/berber/rapor'], ['ayarlar', '⚙', 'Ayarlar', '#/berber/ayarlar']];
+    if (showClasses()) items.splice(1, 0, ['dersler', '▦', 'Dersler', '#/berber/dersler']);
     if (S.my.isAdmin) items.push(['yonetim', '★', 'Yönetim', '#/berber/yonetim']);
     const html = items.map(([k, ic, label, href]) => `<a href="${href}" data-tab="${k}"><span aria-hidden="true" class="ti">${ic}</span>${label}</a>`).join('');
     if (nav.dataset.sig !== html) { nav.innerHTML = html; nav.dataset.sig = html; }
@@ -676,9 +684,35 @@
       getOr('services', `shop_id=eq.${shop.id}&active=eq.true&select=id,staff_id,name,price,duration,description,photo,compare_price,price_from&order=price`, `shop_id=eq.${shop.id}&active=eq.true&select=id,staff_id,name,price,duration&order=price`),
       api.get('reviews', `shop_id=eq.${shop.id}&select=id,author,rating,body,reply,created_at&order=created_at.desc&limit=50`),
     ]);
-    S.shops[slug] = { shop, staff, services, reviews, at: Date.now() };
+    // Grup dersleri 14. parçayla gelir; yoksa sayfa yine açılsın
+    const classes = await api.rpc('class_list', { p_shop: shop.id }).catch(() => []);
+    S.shops[slug] = { shop, staff, services, reviews, classes, at: Date.now() };
     return S.shops[slug];
   }
+  // Grup dersleri (kontenjanlı): müşteri yer varsa adını ve telefonunu yazıp katılır
+  const GROUP_CATS = ['pilates', 'ders', 'spa', 'saglik', 'guzellik'];
+  function classListHtml(s, list, W) {
+    if (!list.length) return '';
+    const me = store.get('rv_me', null) || {};
+    let lastDay = '';
+    const rows = list.map((c) => {
+      const left = c.capacity - c.taken;
+      const d = dateOf(c.starts_at);
+      const head = d !== lastDay ? `<li class="cl-day">${esc(relDay(d))}</li>` : '';
+      lastDay = d;
+      return `${head}<li class="cl-item"><div class="row"><div><b>${esc(hm(c.starts_at))} · ${esc(c.title)}</b>
+        <p class="mut">${esc(c.staff_name)} · ${Math.round((new Date(c.ends_at) - new Date(c.starts_at)) / 60000)} dk${c.price ? ` · ${TL(c.price)}` : ' · Ücretsiz'}</p></div>
+        <span class="badge ${left > 0 ? 'st-confirmed' : 'st-cancelled'}">${left > 0 ? `${left} yer kaldı` : 'Dolu'}</span></div>
+        ${left > 0 && s.accepting ? `<details class="cl-join"><summary class="sm pri">Derse katıl</summary>
+          <form data-form="joinclass" novalidate><input type="hidden" name="cid" value="${esc(c.id)}"><input type="hidden" name="slug" value="${esc(s.slug)}">
+          <label for="cn-${esc(c.id)}">Adın ve soyadın</label><input id="cn-${esc(c.id)}" name="name" required minlength="2" maxlength="60" autocomplete="name" value="${esc(me.name || '')}">
+          <label for="cp-${esc(c.id)}">Cep telefonun</label><input id="cp-${esc(c.id)}" name="phone" type="tel" inputmode="tel" required placeholder="05xx xxx xx xx" autocomplete="tel" value="${me.phone ? esc(fmtPhone(me.phone)) : ''}">
+          <p class="hint">Numaran sadece ${esc(W.shopDat)} görünür.</p>
+          <button class="btn">Yerimi ayır</button></form></details>` : ''}</li>`;
+    }).join('');
+    return `<h2>Grup dersleri</h2><p class="hint">Kontenjanlı dersler. Yer varsa hemen yazılabilirsin.</p><ul class="plain card cl-list">${rows}</ul>`;
+  }
+  const ctokens = () => store.get('rv_ctokens', []);
   const ratingOf = (rv) => (rv.length ? (rv.reduce((a, r) => a + r.rating, 0) / rv.length).toFixed(1).replace('.', ',') : null);
   function reviewsHtml(rv, W = CATS.berber) {
     if (!rv.length) return '<p class="mut">Henüz yorum yok. Randevusu tamamlanan müşteriler yorum yazabilir.</p>';
@@ -687,7 +721,7 @@
       ${CFG.contactEmail && /@/.test(CFG.contactEmail) ? `<a class="hint" href="mailto:${esc(CFG.contactEmail)}?subject=${q('Yorum bildirimi')}&body=${q(`Uygunsuz bulduğum yorum: ${r.id}\nNedeni: `)}">Bu yorumu bildir</a>` : ''}</li>`).join('')}</ul>`;
   }
   function shopHtml(r) {
-    const { shop: s, staff, services, reviews } = S.shops[r.slug];
+    const { shop: s, staff, services, reviews, classes } = S.shops[r.slug];
     const W = catOf(s.category);
     const fav = isFav(s.id);
     const avg = ratingOf(reviews);
@@ -721,6 +755,7 @@
     ${ok && menu ? '' : `<p class="card hot">${ok ? `Bu ${W.shop} henüz hizmet eklemedi.` : `${W.Shop} şu an online randevu almıyor.`}</p>`}
     ${menu ? `<h2>${W.Pros} ve fiyatlar</h2>${ok ? `<p class="hint">${W.ProDat} ya da bir hizmete dokun, randevuya geç. Sonra birden fazla hizmet de seçebilirsin.</p>` : ''}${services.some((v) => v.price_from) ? `<p class="hint">"'den" yazan fiyatlar saç uzunluğuna ya da bölgeye göre değişir; kesin fiyatı ${W.shop} söyler.</p>` : ''}${menu}` : ''}
     ${ok && menu ? `<a class="btn" href="#/b/${esc(s.slug)}/randevu">Randevu al</a>` : ''}
+    ${classListHtml(s, classes || [], W)}
     <h2>Yorumlar</h2><div class="card">${reviewsHtml(reviews, W)}</div>`;
   }
 
@@ -1075,6 +1110,8 @@
     ]);
     S.mine = mine;
     S.extras = Object.fromEntries(extras.map((x) => [x.token, x]));
+    const ct = ctokens().map((x) => x.token);
+    S.mineC = ct.length ? await api.rpc('my_class_bookings', { p_tokens: ct }).catch(() => []) : [];
   }
   function loyaltyCards() {
     const by = {};
@@ -1093,9 +1130,25 @@
         <p>${left === 1 ? `<b>Sıradaki ziyaretin ödüllü: ${esc(c.reward || 'hediye')}</b>` : `${left} ziyaret sonra: ${esc(c.reward || 'hediye')}`}</p></li>`;
     }).join('')}</ul>`;
   }
+  function mineClassesHtml() {
+    const list = S.mineC || [];
+    if (!list.length) return '';
+    const now = Date.now();
+    const CS = { confirmed: 'Kayıtlı', cancelled: 'İptal edildi', attended: 'Katıldın', no_show: 'Gidilmedi' };
+    return `<h2>Grup derslerin</h2><ul class="plain">${list.map((c) => {
+      const up = c.status === 'confirmed' && new Date(c.starts_at).getTime() > now;
+      const canCancel = up && new Date(c.starts_at).getTime() - now > 3600000;
+      return `<li class="card"><div class="row"><h3>${esc(c.shop_name)}</h3><span class="badge st-${c.status === 'attended' ? 'completed' : esc(c.status)}">${esc(CS[c.status] || c.status)}</span></div>
+        <p><b>${esc(relDay(dateOf(c.starts_at)))}, ${esc(hm(c.starts_at))}</b> · ${esc(c.title)}</p>
+        <p class="mut">${esc(c.staff_name || '')}${c.price ? `, ${TL(c.price)}` : ''}</p>
+        <div class="acts">${canCancel ? `<button class="sm" data-act="cancel-class" data-v="${esc(c.token)}" data-two="1">Kaydımı iptal et</button>` : ''}
+        <a class="sm" href="#/b/${esc(c.shop_slug)}">İşletme sayfası</a>${c.shop_phone ? `<a class="sm" href="tel:0${esc(c.shop_phone)}">İşletmeyi ara</a>` : ''}</div>
+        ${up && !canCancel ? '<p class="hint">Derse 1 saatten az kaldığı için iptal için işletmeyi ara.</p>' : ''}</li>`;
+    }).join('')}</ul>`;
+  }
   function mineHtml() {
     const list = S.mine || [];
-    if (!list.length) return `<h1>Randevularım</h1><div class="card empty"><p><b>Henüz randevun yok.</b></p><p class="mut">Bu telefondan aldığın randevular burada görünür.</p><a class="btn" href="#/">Randevu al</a></div>`;
+    if (!list.length && !(S.mineC || []).length) return `<h1>Randevularım</h1><div class="card empty"><p><b>Henüz randevun yok.</b></p><p class="mut">Bu telefondan aldığın randevular burada görünür.</p><a class="btn" href="#/">Randevu al</a></div>`;
     const now = Date.now();
     const up = list.filter((a) => a.status === 'confirmed' && new Date(a.starts_at).getTime() > now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     const past = list.filter((a) => !up.includes(a));
@@ -1122,6 +1175,7 @@
       ${g ? `<section class="card loyal" role="status"><p><b>Teşekkürler!</b> ${esc(g.name)} için Google'da da yorum yazar mısın? İşletme daha çok kişiye ulaşır.</p>
         <div class="acts"><a class="sm pri" href="${esc(g.url)}" target="_blank" rel="noopener">Google'da yorum yaz</a><button class="sm" data-act="g-dismiss" data-v="">Şimdi değil</button></div></section>` : ''}
       ${up.length ? `<h2>Yaklaşan</h2><ul class="plain">${up.map(item).join('')}</ul>${remindCard()}` : ''}
+      ${mineClassesHtml()}
       ${loyaltyCards()}
       ${past.length ? `<h2>Geçmiş</h2><ul class="plain">${past.map(item).join('')}</ul>` : ''}`;
   }
@@ -1243,7 +1297,27 @@
   async function loadReport() {
     const m = S.my;
     const from = at(addDays(today(), -29), '00:00').toISOString();
-    m.rep = await api.get('appointments', `shop_id=eq.${m.shop.id}&starts_at=gte.${q(from)}&kind=eq.appointment&select=staff_id,service_name,status,price,starts_at,source&order=starts_at&limit=10000`);
+    const [rep, cash, cls] = await Promise.all([
+      api.get('appointments', `shop_id=eq.${m.shop.id}&starts_at=gte.${q(from)}&kind=eq.appointment&select=staff_id,service_name,status,price,starts_at,source&order=starts_at&limit=10000`),
+      api.get('cash_entries', `shop_id=eq.${m.shop.id}&day=gte.${addDays(today(), -29)}&select=*&order=day.desc,created_at.desc&limit=2000`).catch(() => null),
+      api.get('classes', `shop_id=eq.${m.shop.id}&starts_at=gte.${q(from)}&select=id,price,starts_at,title&limit=2000`).catch(() => []),
+    ]);
+    m.rep = rep; m.cash = cash; m.clsRev = [];
+    const paid = cls.filter((c) => c.price > 0);
+    if (paid.length) {
+      const att = await api.get('class_bookings', `class_id=in.(${paid.map((c) => c.id).join(',')})&status=eq.attended&select=class_id`).catch(() => []);
+      const by = Object.fromEntries(paid.map((c) => [c.id, c]));
+      m.clsRev = att.map((b) => by[b.class_id]).filter(Boolean);
+    }
+  }
+  // Dersler: önümüzdeki 60 gün ve katılımcılar
+  async function loadClasses() {
+    const m = S.my;
+    const from = at(addDays(today(), -1), '00:00').toISOString();
+    m.classes = await api.get('classes', `shop_id=eq.${m.shop.id}&starts_at=gte.${q(from)}&select=*&order=starts_at&limit=500`).catch((e) => { if (e.code === 'SETUP_MISSING') return null; throw e; });
+    const ids = (m.classes || []).map((c) => c.id);
+    m.cbook = ids.length ? await api.get('class_bookings', `class_id=in.(${ids.join(',')})&status=neq.cancelled&select=id,class_id,name,phone,status,created_at&order=created_at`) : [];
+    m.hasClasses = ids.length > 0;
   }
   async function loadCustomers() {
     const m = S.my;
@@ -1268,6 +1342,8 @@
   const staffName = (id) => ((S.my.staff || []).find((s) => s.id === id) || {}).name || '';
   const svcOf = (id) => (S.my.services || []).find((v) => v.id === id);
   const isStaff = () => !!(S.my && S.my.role === 'staff');
+  // Dersler sekmesi: grup dersi yapan türlerde ya da işletme ders açtıysa
+  const showClasses = () => !!(S.my && S.my.shop && (['pilates', 'ders'].includes(S.my.shop.category) || S.my.hasClasses));
   // Çizelgede görünen ustalar: usta hesabında kendisi; sahipte seçili usta ya da hepsi
   const crew = (m) => (m.role === 'staff' ? m.staff.filter((st) => st.id === m.me) : m.focus ? m.staff.filter((st) => st.id === m.focus) : m.staff);
   const pkgsOf = (k) => (S.my.packages || []).filter((p) => p.ckey === k);
@@ -1275,7 +1351,7 @@
   function barberShell(tab, body) {
     if (isStaff() || BIZ) return `${setupBanner()}${body}`;
     const t = (k, label, href) => `<a href="${href}" ${tab === k ? 'aria-current="page"' : ''}>${label}</a>`;
-    return `${setupBanner()}<nav class="subnav" aria-label="Berber bölümleri">${t('bugun', 'Randevular', '#/berber')}${t('musteriler', 'Müşteriler', '#/berber/musteriler')}${t('rapor', 'Rapor', '#/berber/rapor')}${t('ayarlar', 'Ayarlar', '#/berber/ayarlar')}${S.my && S.my.isAdmin ? t('yonetim', 'Yönetim', '#/berber/yonetim') : ''}</nav>${body}`;
+    return `${setupBanner()}<nav class="subnav" aria-label="Berber bölümleri">${t('bugun', 'Randevular', '#/berber')}${showClasses() ? t('dersler', 'Dersler', '#/berber/dersler') : ''}${t('musteriler', 'Müşteriler', '#/berber/musteriler')}${t('rapor', 'Kasa ve rapor', '#/berber/rapor')}${t('ayarlar', 'Ayarlar', '#/berber/ayarlar')}${S.my && S.my.isAdmin ? t('yonetim', 'Yönetim', '#/berber/yonetim') : ''}</nav>${body}`;
   }
 
   // ===================================================================
@@ -1379,7 +1455,7 @@
         if (a) {
           const first = toMin(hm(a.starts_at)) >= t;
           const block = a.kind === 'block';
-          const name = block ? 'Kapalı' : a.customer_name.split(' ')[0];
+          const name = block ? (a.customer_name === 'Grup dersi' ? 'Ders' : 'Kapalı') : a.customer_name.split(' ')[0];
           if (!first) return `<span class="cell cont${block ? ' block' : ''}" role="img" aria-label="${label} ${esc(st.name)}: dolu, ${esc(name)} devam ediyor"><span aria-hidden="true">↳</span></span>`;
           return `<button class="cell busy${block ? ' block' : ''}${a.status === 'completed' ? ' done' : ''}" data-act="goto-appt" data-v="${a.id}" aria-label="${label} ${esc(st.name)}: ${esc(block ? 'kapalı' : a.customer_name)}">${esc(name)}</button>`;
         }
@@ -1488,6 +1564,11 @@
   }
   function apptHtml(a) {
     const m = S.my;
+    if (a.kind === 'block' && a.customer_name === 'Grup dersi') {
+      return `<li class="appt" id="appt-${a.id}" tabindex="-1"><div class="row"><span class="time">${esc(hm(a.starts_at))}–${esc(hm(a.ends_at))}</span><span class="badge">Grup dersi</span></div>
+        <p><b>${esc(a.service_name)}</b></p><p class="mut">${esc(staffName(a.staff_id))} bu saatte ders veriyor.</p>
+        <div class="acts"><a class="sm" href="#/berber/dersler">Katılımcıları gör</a></div></li>`;
+    }
     if (a.kind === 'block') {
       return `<li class="appt" id="appt-${a.id}" tabindex="-1"><div class="row"><span class="time">${esc(hm(a.starts_at))}–${esc(hm(a.ends_at))}</span><span class="badge">Kapalı</span></div>
         <p class="mut">${esc(staffName(a.staff_id))} bu saatte müşteri almıyor.</p>
@@ -1676,8 +1757,36 @@
     }
     const busiest = hk.length ? hk.reduce((a, b) => (hours[b] > hours[a] ? b : a)) : null;
     const per = (k, l) => `<button class="sm" aria-pressed="${p === k}" data-act="rp" data-v="${k}">${l}</button>`;
-    return `<h1>Rapor</h1>
+    const cashIn = (m.cash || []).filter((x) => x.day >= from);
+    const otherIn = cashIn.filter((x) => x.kind === 'gelir').reduce((a, x) => a + x.amount, 0);
+    const out = cashIn.filter((x) => x.kind === 'gider').reduce((a, x) => a + x.amount, 0);
+    const clsIn = (m.clsRev || []).filter((c) => dateOf(c.starts_at) >= from && c.starts_at <= nowIso).reduce((a, c) => a + c.price, 0);
+    const net = ciro + clsIn + otherIn - out;
+    const CASH_CATS = [['gider', ['Kira', 'Malzeme ve ürün', 'Fatura (elektrik, su, internet)', 'Maaş ve prim', 'Vergi ve SGK', 'Reklam', 'Diğer gider']],
+      ['gelir', ['Ürün satışı', 'Paket satışı', 'Bahşiş', 'Diğer gelir']]];
+    const kasa = m.cash === null ? '<p class="card hot">Kasa için veritabanının 14. parçası gerekiyor.</p>' : `
+      <section class="card kasa">
+        <ul class="plain kasa-sum">
+          <li class="row"><span>Randevu geliri</span><b>${TL(ciro)}</b></li>
+          ${clsIn ? `<li class="row"><span>Grup dersi geliri</span><b>${TL(clsIn)}</b></li>` : ''}
+          <li class="row"><span>Diğer gelir</span><b>${TL(otherIn)}</b></li>
+          <li class="row"><span>Gider</span><b class="neg">−${TL(out)}</b></li>
+          <li class="row net"><span>Net kazanç</span><b class="${net < 0 ? 'neg' : 'pos'}">${net < 0 ? '−' : ''}${TL(Math.abs(net))}</b></li>
+        </ul>
+        <details class="cash-add"${cashIn.length ? '' : ' open'}><summary class="sm pri">Gelir ya da gider ekle</summary>
+        <form data-form="cash" novalidate>
+          <label for="c-cat">Ne için?</label><select id="c-cat" name="cat">${CASH_CATS.map(([k, list]) => `<optgroup label="${k === 'gider' ? 'Gider' : 'Gelir'}">${list.map((c) => `<option value="${k}|${esc(c)}">${esc(c)}</option>`).join('')}</optgroup>`).join('')}</select>
+          <div class="row2"><div><label for="c-amt">Tutar (₺)</label><input id="c-amt" name="amount" inputmode="numeric" required placeholder="Örn. 2500"></div>
+          <div><label for="c-day">Tarih</label><input id="c-day" name="day" type="date" value="${today()}" max="${today()}"></div></div>
+          <label for="c-note">Not (isteğe bağlı)</label><input id="c-note" name="note" maxlength="200" placeholder="Örn. Aralık kirası">
+          <button class="btn">Kaydet</button></form></details>
+        ${cashIn.length ? `<ul class="plain cash-list">${cashIn.map((x) => `<li class="row"><span><b>${esc(x.category)}</b>${x.note ? ` <span class="mut">· ${esc(x.note)}</span>` : ''}<br><small class="mut">${esc(dLabel(x.day, { day: 'numeric', month: 'long' }))}</small></span>
+          <span class="cash-amt"><b class="${x.kind === 'gider' ? 'neg' : 'pos'}">${x.kind === 'gider' ? '−' : '+'}${TL(x.amount)}</b><button class="lnk" data-act="cash-del" data-v="${x.id}" data-two="1" aria-label="${esc(x.category)} kaydını sil">Sil</button></span></li>`).join('')}</ul>` : '<p class="hint">Kira, malzeme gibi giderlerini ve randevu dışı gelirlerini (ürün satışı gibi) yaz; net kazancın burada görünsün.</p>'}
+      </section>`;
+    return `<h1>Kasa ve rapor</h1>
       <div class="acts" role="group" aria-label="Dönem" style="margin-bottom:12px">${per(1, 'Bugün')}${per(7, 'Son 7 gün')}${per(30, 'Son 30 gün')}</div>
+      ${kasa}
+      <h2>Randevular</h2>
       <div class="stats">
         <div class="card"><span class="mut">Ciro</span><b>${TL(ciro)}</b></div>
         <div class="card"><span class="mut">Müşteri</span><b>${done.length}</b></div>
@@ -1692,6 +1801,52 @@
       <h2>En yoğun saatler</h2><section class="card">${hk.length ? `<div class="bars" role="img" aria-label="Saatlere göre randevu sayısı. En yoğun saat ${String(busiest).padStart(2, '0')}:00.">${bars.join('')}</div>
         <p class="hint">En yoğun saat ${String(busiest).padStart(2, '0')}:00. Boş saatler için kampanya düşünebilirsin.</p>` : '<p class="mut">Henüz veri yok.</p>'}</section>
       <h2>En çok yapılan hizmetler</h2><section class="card">${top.length ? `<ul class="plain">${top.map(([n, c]) => `<li class="row"><span>${esc(n)}</span><b>${c}</b></li>`).join('')}</ul>` : '<p class="mut">Henüz veri yok.</p>'}</section>`;
+  }
+
+  // ===================================================================
+  // İşletme: Grup dersleri
+  // ===================================================================
+  function classesHtml() {
+    const m = S.my;
+    const W = Wm();
+    if (m.classes === null) return '<h1>Grup dersleri</h1><p class="card hot">Grup dersleri için veritabanının 14. parçası gerekiyor.</p>';
+    const crew = m.staff.filter((st) => st.active);
+    const ph = { pilates: 'Örn. Reformer grup', ders: 'Örn. LGS matematik grubu', spa: 'Örn. Nefes ve esneme', saglik: 'Örn. Sağlıklı beslenme atölyesi', guzellik: 'Örn. Makyaj atölyesi' }[W.key] || 'Örn. Grup dersi';
+    const nowIso = new Date().toISOString();
+    const up = (m.classes || []).filter((c) => c.ends_at > nowIso);
+    const BS = { confirmed: 'Kayıtlı', attended: 'Geldi', no_show: 'Gelmedi' };
+    let lastDay = '';
+    const list = up.map((c) => {
+      const bs = (m.cbook || []).filter((b) => b.class_id === c.id);
+      const st = crew.find((x) => x.id === c.staff_id) || m.staff.find((x) => x.id === c.staff_id) || {};
+      const d = dateOf(c.starts_at);
+      const head = d !== lastDay ? `<h3 class="cl-dayh">${esc(relDay(d))}</h3>` : '';
+      lastDay = d;
+      return `${head}<details class="card cl-own"><summary><span><b>${esc(hm(c.starts_at))} · ${esc(c.title)}</b><br><span class="mut">${esc(st.name || '')} · ${c.price ? TL(c.price) : 'Ücretsiz'}</span></span>
+        <span class="badge ${bs.length >= c.capacity ? 'st-cancelled' : 'st-confirmed'}">${bs.length}/${c.capacity} kişi</span></summary>
+        ${bs.length ? `<ul class="plain">${bs.map((b) => `<li class="row cb-row"><span><b>${esc(b.name)}</b><br><a class="mut" href="tel:0${esc(b.phone)}">${esc(fmtPhone(b.phone))}</a> · <span class="mut">${esc(BS[b.status] || b.status)}</span></span>
+          <span class="acts"><button class="sm" aria-pressed="${b.status === 'attended'}" data-act="cb-mark" data-v="${b.id}|attended">Geldi</button><button class="sm" aria-pressed="${b.status === 'no_show'}" data-act="cb-mark" data-v="${b.id}|no_show">Gelmedi</button></span></li>`).join('')}</ul>`
+          : '<p class="mut">Henüz kimse yazılmadı. Ders linkini paylaş: müşteriler işletme sayfandaki "Grup dersleri" bölümünden yazılır.</p>'}
+        <div class="acts"><a class="sm" href="${esc(waLink('', `${c.title}, ${relDay(d)} ${hm(c.starts_at)}. Yer ayırmak için: ${shopLink(m.shop.slug)}`))}" target="_blank" rel="noopener">WhatsApp'ta paylaş</a>
+          <button class="sm" data-act="class-del" data-v="${c.id}|0" data-two="1">Bu dersi sil</button>
+          ${c.series_id && up.filter((x) => x.series_id === c.series_id).length > 1 ? `<button class="sm" data-act="class-del" data-v="${c.id}|1" data-two="1">Bu ve sonraki haftaları sil</button>` : ''}</div>
+        ${bs.length ? '<p class="hint">Dersi silersen kayıtlı kişiler de silinir. Önce onlara haber ver.</p>' : ''}</details>`;
+    }).join('');
+    const opts = DURS.filter((x) => x >= 20).map((x) => `<option value="${x}" ${x === 50 ? 'selected' : ''}>${x} dk</option>`).join('');
+    return `<h1>Grup dersleri</h1>
+      <p class="mut">Kontenjanlı ders ya da etkinlik aç. Müşteriler yer varsa ${W.shopGen} sayfasından adını ve telefonunu yazıp katılır; dolunca kayıt kapanır. Ders saatinde ${W.proGen} takvimi birebir randevuya kapanır.</p>
+      <details class="card cl-new"${up.length ? '' : ' open'}><summary class="sm pri">Yeni ders aç</summary>
+      ${crew.length ? `<form data-form="class-new" novalidate>
+        <label for="k-title">Dersin adı</label><input id="k-title" name="title" required minlength="2" maxlength="60" placeholder="${esc(ph)}">
+        <label for="k-staff">${W.Pro}</label><select id="k-staff" name="staff">${crew.map((st) => `<option value="${st.id}">${esc(st.name)}</option>`).join('')}</select>
+        <div class="row2"><div><label for="k-day">İlk gün</label><input id="k-day" name="day" type="date" required value="${addDays(today(), 1)}" min="${today()}"></div>
+        <div><label for="k-time">Saat</label><input id="k-time" name="time" type="time" required value="18:00" step="300"></div></div>
+        <div class="row2"><div><label for="k-dur">Süre</label><select id="k-dur" name="dur">${opts}</select></div>
+        <div><label for="k-cap">Kontenjan (kişi)</label><input id="k-cap" name="capacity" inputmode="numeric" required value="8"></div></div>
+        <div class="row2"><div><label for="k-price">Kişi başı ücret (₺)</label><input id="k-price" name="price" inputmode="numeric" placeholder="0 = ücretsiz"></div>
+        <div><label for="k-weeks">Tekrar</label><select id="k-weeks" name="weeks"><option value="1">Sadece bu gün</option><option value="4">4 hafta, her hafta</option><option value="8" selected>8 hafta, her hafta</option><option value="12">12 hafta, her hafta</option></select></div></div>
+        <button class="btn">Dersi aç</button></form>` : `<p class="mut">Önce Ayarlar'dan en az bir ${W.pro} ekle.</p>`}</details>
+      <h2>Yaklaşan dersler</h2>${list || '<p class="card mut">Henüz ders yok.</p>'}`;
   }
 
   // ===================================================================
@@ -2007,6 +2162,7 @@
       <p class="hint">Google Haritalar'da ${Wm().shopAccPoss} aç, "Yorum yaz" bağlantısını paylaş ve buraya yapıştır. 4 ya da 5 yıldız veren müşteriye "Google'da da yazar mısın?" diye sorulur.</p>
       <button class="btn">Kaydet</button></form></section>
 
+    ${!['pilates', 'ders'].includes(Wm().key) ? `<section class="card" id="s-classes"><h2 style="margin-top:0">Grup dersi ya da etkinlik</h2><p class="mut">Atölye, grup dersi gibi kontenjanlı etkinlikler açabilirsin. Müşteriler yer varsa sayfandan yazılır.</p><a class="btn sec" href="#/berber/dersler">Grup derslerini aç</a></section>` : ''}
     <section class="card" id="s-reviews"><h2 style="margin-top:0">Yorumlar</h2>${rv ? `<ul class="plain">${rv}</ul>` : '<p class="mut">Henüz yorum yok. Müşteri, randevusu "Geldi" olarak işaretlenince yorum yazabilir.</p>'}</section>
 
     <section class="card" id="s-account"><h2 style="margin-top:0">Hesap</h2>
@@ -2087,6 +2243,7 @@
       if (isStaff()) { await loadToday(); return barberShell('bugun', todayHtml()); }
       if (r.tab === 'musteriler') { await loadCustomers(); return barberShell('musteriler', customersHtml()); }
       if (r.tab === 'rapor') { await loadReport(); return barberShell('rapor', reportHtml()); }
+      if (r.tab === 'dersler') { await loadClasses(); return barberShell('dersler', classesHtml()); }
       if (r.tab === 'ayarlar') { await loadSettings(); return barberShell('ayarlar', settingsHtml()); }
       await loadToday();
       return barberShell('bugun', todayHtml());
@@ -2106,6 +2263,7 @@
       if (isStaff()) return barberShell('bugun', todayHtml());
       if (r.tab === 'musteriler') return barberShell('musteriler', customersHtml());
       if (r.tab === 'rapor') return barberShell('rapor', reportHtml());
+      if (r.tab === 'dersler') return barberShell('dersler', classesHtml());
       if (r.tab === 'ayarlar') return barberShell('ayarlar', settingsHtml());
       return barberShell('bugun', todayHtml());
     },
@@ -2166,6 +2324,10 @@
   }
 
   const ACTS = {
+    'cancel-class': (btn) => { if (!twoStep(btn)) return; busy(btn, async () => { await api.rpc('cancel_class_booking', { p_token: btn.dataset.v }); await loadMine(); redraw(); toast('Ders kaydın iptal edildi.'); }); },
+    'class-del': (btn) => { if (!twoStep(btn)) return; busy(btn, async () => { const [id, all] = btn.dataset.v.split('|'); const n = await api.rpc('class_delete', { p_class: id, p_series: all === '1' }); await loadClasses(); redraw(); toast(`${n} ders silindi.`); }); },
+    'cb-mark': (btn) => busy(btn, async () => { const [id, st] = btn.dataset.v.split('|'); const b = (S.my.cbook || []).find((x) => x.id === id); const next = b && b.status === st ? 'confirmed' : st; await api.patch('class_bookings', `id=eq.${id}`, { status: next }); if (b) b.status = next; redraw(); }),
+    'cash-del': (btn) => { if (!twoStep(btn)) return; busy(btn, async () => { await api.del('cash_entries', `id=eq.${btn.dataset.v}`); await loadReport(); redraw(); toast('Kayıt silindi.'); }); },
     reload: () => render({ force: true }),
     refresh: () => render({ force: true }),
     fav(btn) {
@@ -2537,6 +2699,35 @@
   }
 
   const FORMS = {
+    async joinclass(d) {
+      const phone = normPhone(d.phone);
+      if (String(d.name || '').trim().length < 2) throw new AppError('NAME_INVALID');
+      if (!phone) throw new AppError('PHONE_INVALID');
+      const res = await api.rpc('book_class', { p_class: d.cid, p_name: d.name.trim(), p_phone: phone });
+      store.set('rv_me', { name: d.name.trim(), phone });
+      store.set('rv_ctokens', [{ token: res.token, slug: res.slug, at: res.starts_at }, ...ctokens()].slice(0, 50));
+      await loadShop(d.slug, true);
+      redraw();
+      toast(`Yerin ayrıldı: ${res.title}, ${relDay(dateOf(res.starts_at))} ${hm(res.starts_at)}. Randevularım'da görebilirsin.`);
+    },
+    async 'class-new'(d) {
+      const cap = Number(String(d.capacity || '').replace(/\D/g, ''));
+      const price = Number(String(d.price || '0').replace(/\D/g, '') || 0);
+      if (String(d.title || '').trim().length < 2 || !(cap >= 2 && cap <= 200) || !d.day || !d.time) throw new AppError('CLASS_INVALID');
+      const r = await api.rpc('class_create', { p_staff: d.staff, p_title: d.title.trim(), p_day: d.day, p_time: d.time.slice(0, 5), p_dur: Number(d.dur), p_capacity: cap, p_price: price, p_weeks: Number(d.weeks) || 1 });
+      await loadClasses();
+      redraw();
+      toast(r.created ? `${r.created} ders açıldı.${r.skipped ? ` ${r.skipped} hafta o saatte randevu olduğu için atlandı.` : ''}` : 'Ders açılamadı: o saatte zaten randevu var. Başka saat seç.', !r.created);
+    },
+    async cash(d) {
+      const amount = Number(String(d.amount || '').replace(/[^\d]/g, ''));
+      if (!(amount > 0)) throw new AppError('CASH_INVALID');
+      const [kind, category] = String(d.cat || 'gider|Diğer gider').split('|');
+      await api.insert('cash_entries', [{ shop_id: S.my.shop.id, kind, category, amount, note: String(d.note || '').trim() || null, day: d.day || today() }]);
+      await loadReport();
+      redraw();
+      toast(kind === 'gider' ? 'Gider kaydedildi.' : 'Gelir kaydedildi.');
+    },
     async confirm(d, form) {
       const b = S.bk;
       const phone = normPhone(d.phone);
