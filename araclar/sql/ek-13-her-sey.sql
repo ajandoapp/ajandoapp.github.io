@@ -1,5 +1,5 @@
 -- =====================================================================
--- Ajando, 13. parça: her tür işletme, Google'da çıkan sayfalar, yorum isteme
+-- Vaktince, 13. parça: her tür işletme, Google'da çıkan sayfalar, yorum isteme
 -- Tekrar çalıştırmak güvenlidir.
 -- =====================================================================
 

@@ -26,5 +26,5 @@ jobs:
         run: |
           git add -A i bul sitemap.xml robots.txt
           if git diff --cached --quiet; then echo "Değişiklik yok"; exit 0; fi
-          git -c user.name="Ajando sayfa botu" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Google sayfaları güncellendi"
+          git -c user.name="Vaktince sayfa botu" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Google sayfaları güncellendi"
           git push

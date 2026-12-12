@@ -1,5 +1,5 @@
 -- =====================================================================
--- Ajando, 15. parça: doğum günleri, fiyat güncelliği, grup dersi hatırlatması
+-- Vaktince, 15. parça: doğum günleri, fiyat güncelliği, grup dersi hatırlatması
 -- Tekrar çalıştırmak güvenlidir.
 -- =====================================================================
 

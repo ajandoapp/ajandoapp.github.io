@@ -6,7 +6,7 @@
   const CFG = window.RANDEVU_CONFIG || {};
   // Aynı koddan iki uygulama: müşteri (site kökü) ve işletme (/isletme/)
   const BIZ = document.documentElement.dataset.app === 'isletme';
-  const APP = BIZ ? 'Ajando İşletme' : (CFG.appName || 'Ajando');
+  const APP = BIZ ? 'Vaktince İşletme' : (CFG.appName || 'Vaktince');
   const ROOT = BIZ ? '../' : '';
   const TZ = 'Europe/Istanbul';
   const $ = (s, r = document) => r.querySelector(s);
@@ -625,7 +625,7 @@
     const locOpts = Object.keys(PLACES).map((k) => `<option ${S.loc && S.loc.name === k ? 'selected' : ''}>${esc(k)}</option>`).join('');
     const mine = S.loc && !PLACES[S.loc.name] ? `<option selected>${esc(S.loc.name)}</option>` : '';
     const bizUser = !BIZ && api.session && api.session.access_token;
-    return `${bizUser ? `<aside class="card biz-cta biz-top"><p><b>İşletme hesabınla girişlisin.</b></p><p class="mut">İşletmeni artık ayrı uygulamadan yönetiyorsun: Ajando İşletme. Açınca ana ekrana ekle.</p><a class="btn" href="isletme/#/berber">Ajando İşletme'yi aç</a></aside>` : ''}<h1>${W ? W.find : 'Randevu al'}</h1>
+    return `${bizUser ? `<aside class="card biz-cta biz-top"><p><b>İşletme hesabınla girişlisin.</b></p><p class="mut">İşletmeni artık ayrı uygulamadan yönetiyorsun: Vaktince İşletme. Açınca ana ekrana ekle.</p><a class="btn" href="isletme/#/berber">Vaktince İşletme'yi aç</a></aside>` : ''}<h1>${W ? W.find : 'Randevu al'}</h1>
     ${hasCat ? catPickerHtml(C) : ''}
     <div class="row" style="align-items:flex-end">
       <div style="flex:1 1 180px"><label for="loc">Konumun</label><select id="loc">${mine}${locOpts}</select></div>
@@ -652,8 +652,8 @@
     <label for="search" class="sr-only">İşletme ara</label>
     <input id="search" type="search" placeholder="${W ? `${W.label} ya da semt ara` : 'İşletme, hizmet ya da semt ara'}" value="${esc(S.search)}" autocomplete="off" style="margin-top:10px">
     ${f.length ? '<p class="hint">Favorilerin listenin başında görünür.</p>' : ''}
-    <ul class="plain" id="shop-list" aria-live="polite">${list.map(shopCard).join('') || `<li class="card empty"><p><b>${term ? 'Aramana uyan yer yok.' : W ? `Bu bölgede henüz ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz listede işletme yok.'}</b></p><p class="mut">İşletme sahibi misin? <a href="${ROOT}isletme/">Ajando İşletme</a> ile ücretsiz ekle.</p></li>`}</ul>
-    <aside class="card biz-cta"><p><b>Randevuyla mı çalışıyorsun?</b></p><p class="mut">Berber, kuaför, klinik, stüdyo, oto yıkama… İşletmeni ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Ajando İşletme'yi aç</a></aside>`;
+    <ul class="plain" id="shop-list" aria-live="polite">${list.map(shopCard).join('') || `<li class="card empty"><p><b>${term ? 'Aramana uyan yer yok.' : W ? `Bu bölgede henüz ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz listede işletme yok.'}</b></p><p class="mut">İşletme sahibi misin? <a href="${ROOT}isletme/">Vaktince İşletme</a> ile ücretsiz ekle.</p></li>`}</ul>
+    <aside class="card biz-cta"><p><b>Randevuyla mı çalışıyorsun?</b></p><p class="mut">Berber, kuaför, klinik, stüdyo, oto yıkama… İşletmeni ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Vaktince İşletme'yi aç</a></aside>`;
   }
   // Tür seçici: seçili tür yokken kutucuk ızgarası, seçiliyken tek satır + "Değiştir"
   const CAT_SUB = {
@@ -1080,8 +1080,8 @@
       off: `<p>${who} telefonuna anında bildirim gelsin. Uygulama kapalıyken de çalışır.</p>
         <div class="acts"><button class="btn" data-act="push-on">Bu telefonda bildirimleri aç</button></div>
         <p class="hint">Telefon "bildirim göndermesine izin verilsin mi?" diye sorunca <b>İzin ver</b> de. Her telefonda ayrı açılır.</p>`,
-      denied: '<p class="hot">Bu telefonda bildirim izni kapalı.</p><p class="hint">Telefonun <b>Ayarlar → Uygulamalar → Chrome (ya da Ajando İşletme) → Bildirimler</b> kısmından izin ver, sonra bu sayfayı yenile.</p>',
-      'ios-install': '<p>iPhone\'da bildirim için uygulamanın ana ekranda olması gerekiyor.</p><p class="hint">Safari\'de <b>Paylaş → Ana Ekrana Ekle</b> de, sonra Ajando İşletme\'yi ana ekrandaki simgeden aç ve buraya dön.</p>',
+      denied: '<p class="hot">Bu telefonda bildirim izni kapalı.</p><p class="hint">Telefonun <b>Ayarlar → Uygulamalar → Chrome (ya da Vaktince İşletme) → Bildirimler</b> kısmından izin ver, sonra bu sayfayı yenile.</p>',
+      'ios-install': '<p>iPhone\'da bildirim için uygulamanın ana ekranda olması gerekiyor.</p><p class="hint">Safari\'de <b>Paylaş → Ana Ekrana Ekle</b> de, sonra Vaktince İşletme\'yi ana ekrandaki simgeden aç ve buraya dön.</p>',
       unsupported: '<p class="mut">Bu tarayıcı bildirimleri desteklemiyor. Android\'de Chrome ile, iPhone\'da ana ekrana eklenmiş uygulamayla açılır.</p>',
     }[P.state] || '';
     return `<section class="card" id="s-push"><h2 style="margin-top:0">Anında bildirim</h2>${body}</section>`;
@@ -2143,7 +2143,7 @@
     const m = S.my;
     const acc = (m.accounts || []).find((x) => x.staff_id === st.id);
     const code = acc && !acc.user_id && acc.code && new Date(acc.code_expires) > new Date() ? acc.code : '';
-    const text = `Merhaba ${st.name}, Ajando'da ${m.shop.name} ekibine katılmak için Ajando İşletme'yi aç: ${bizUrl()} . E-postanla "Kayıt ol", sonra "Davet kodu" kısmına şunu yaz: ${code}`;
+    const text = `Merhaba ${st.name}, Vaktince'de ${m.shop.name} ekibine katılmak için Vaktince İşletme'yi aç: ${bizUrl()} . E-postanla "Kayıt ol", sonra "Davet kodu" kısmına şunu yaz: ${code}`;
     return `<div class="svc-row"><p><b>Kendi telefonundan giriş</b></p>${acc && acc.user_id
       ? `<p class="okc">${esc(st.name)} kendi hesabıyla giriyor; sadece kendi randevularını görür.</p><button class="sm" data-act="staff-unlink" data-v="${st.id}" data-two="1">Bağlantıyı kaldır</button>`
       : code
@@ -2527,7 +2527,7 @@
       if (!svg) { toast('QR kod henüz hazır değil.', true); return; }
       const w = window.open('', '_blank');
       if (!w) { toast('Yazdırma penceresi açılamadı.', true); return; }
-      w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Sıra QR</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:40px}svg{width:70vmin;height:70vmin}h1{font-size:44px;margin:0 0 8px}p{font-size:22px;margin:6px 0}</style></head><body><h1>${esc(S.my.shop.name)}</h1><p><b>Randevusuz mu geldin?</b></p><p>QR'ı okut, adını yaz, sıraya gir.</p>${svg.outerHTML}<p>Sıran gelince telefonuna bildirim gelir.</p><p style="color:#666;font-size:16px">Ajando</p><script>setTimeout(()=>print(),300)<\/script></body></html>`);
+      w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Sıra QR</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:40px}svg{width:70vmin;height:70vmin}h1{font-size:44px;margin:0 0 8px}p{font-size:22px;margin:6px 0}</style></head><body><h1>${esc(S.my.shop.name)}</h1><p><b>Randevusuz mu geldin?</b></p><p>QR'ı okut, adını yaz, sıraya gir.</p>${svg.outerHTML}<p>Sıran gelince telefonuna bildirim gelir.</p><p style="color:#666;font-size:16px">Vaktince</p><script>setTimeout(()=>print(),300)<\/script></body></html>`);
       w.document.close();
     },
     'q-push': (btn) => busy(btn, async () => {
