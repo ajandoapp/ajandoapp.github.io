@@ -1,5 +1,5 @@
 -- =====================================================================
--- Ajando, 14. parça: kasa (gelir-gider) ve kontenjanlı grup dersleri
+-- Ayırtsana, 14. parça: kasa (gelir-gider) ve kontenjanlı grup dersleri
 -- Tekrar çalıştırmak güvenlidir.
 -- =====================================================================
 
