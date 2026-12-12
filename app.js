@@ -926,7 +926,7 @@
         <label for="c-note">${['berber', 'kuafor'].includes(s.category) ? 'Nasıl bir kesim istiyorsun?' : 'Eklemek istediğin bir not var mı?'} (isteğe bağlı)</label>
         <textarea id="c-note" name="note" maxlength="200" rows="2" placeholder="${catOf(s.category).reqPh}">${esc((store.get('rv_notes', {}) || {})[b.slug] || '')}</textarea>
         <label class="chk"><input type="checkbox" name="remember" checked>Bilgilerimi bu telefonda hatırla</label>
-        <p class="hint">Adın, telefonun ve isteğin sadece bu randevu için işletmeyle paylaşılır. <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p>
+        <p class="hint">Adın, telefonun ve isteğin sadece bu randevu için işletmeyle paylaşılır. <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a> · <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">Kullanım koşulları</a></p>
         <button class="btn">Randevuyu onayla</button>
         <button type="button" class="btn sec" data-act="release" data-v="">Vazgeç, başka saat seç</button>
       </form></section>`}`;
@@ -1218,7 +1218,7 @@
         <label for="rt-${esc(a.token)}">Puanın</label><select id="rt-${esc(a.token)}" name="rating">
           <option value="5">5 yıldız, çok iyi</option><option value="4">4 yıldız, iyi</option><option value="3">3 yıldız, idare eder</option><option value="2">2 yıldız, kötü</option><option value="1">1 yıldız, çok kötü</option></select>
         <label for="rb-${esc(a.token)}">Yorumun</label><textarea id="rb-${esc(a.token)}" name="body" required minlength="3" maxlength="500"></textarea>
-        <p class="hint">Yorumunda sadece adın ve soyadının baş harfi görünür.</p>
+        <p class="hint">Yorumunda sadece adın ve soyadının baş harfi görünür. Yorumu göndererek <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">Kullanım Koşulları</a>'nı kabul ediyorsun.</p>
         <button class="btn sec">Yorumu gönder</button></form>` : ''}
       ${a.reviewed ? '<p class="okc">Yorumun yayında. Teşekkürler!</p>' : ''}</li>`;
     };
@@ -1250,7 +1250,7 @@
     : `<form data-form="${t}" class="card" novalidate>
       <label for="a-email">E-posta</label><input id="a-email" name="email" type="email" required autocomplete="email">
       <label for="a-pass">Şifre</label><input id="a-pass" name="password" type="password" required minlength="8" autocomplete="${t === 'signup' ? 'new-password' : 'current-password'}">
-      ${t === 'signup' ? `<p class="hint">En az 8 karakter. Kayıt olarak <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">gizlilik politikasını</a> okuduğunu kabul edersin.</p>` : ''}
+      ${t === 'signup' ? `<p class="hint">En az 8 karakter. Kayıt olarak <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">kullanım koşullarını</a> kabul edersin ve <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">gizlilik politikasını</a> okuduğunu onaylarsın.</p>` : ''}
       <button class="btn">${t === 'signup' ? 'Hesap oluştur' : 'Giriş yap'}</button>
       ${t === 'login' ? '<button type="button" class="lnk" data-act="auth-tab" data-v="reset">Şifremi unuttum</button>' : ''}
     </form>`}`;
@@ -2280,7 +2280,7 @@
         <form data-form="delete-account" novalidate><p>${Wm().ShopGen}, personelin, hizmetlerin, randevu kayıtların, yorumların ve fotoğrafların kalıcı olarak silinir. Bu geri alınamaz.</p>
         <label for="del-c">Onaylamak için SİL yaz</label><input id="del-c" name="c" autocomplete="off">
         <button class="btn red">Hesabımı kalıcı olarak sil</button></form></details>
-      <p><a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></p></section>`;
+      <p><a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a> · <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">Kullanım koşulları</a></p></section>`;
   }
 
   // ===================================================================
