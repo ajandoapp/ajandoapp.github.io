@@ -21,7 +21,7 @@
   var m = ver.match(/sürüm (\d+)/);
   Sentry.init({
     dsn: 'https://7bdefd1b7a2bd1ff3ee273067331b774@o4512544583385088.ingest.de.sentry.io/4512544717930576',
-    release: 'ajando@' + (m ? m[1] : 'bilinmiyor'),
+    release: 'ayirtsana@' + (m ? m[1] : 'bilinmiyor'),
     environment: 'canli',
     sendDefaultPii: false,
     integrations: [Sentry.browserTracingIntegration()],
