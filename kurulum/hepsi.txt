@@ -1589,7 +1589,7 @@ end $$;
 alter table public.shop_contacts add column if not exists verify_photo text;
 alter table public.shop_contacts add column if not exists maps_url text check (maps_url is null or (maps_url ~ '^https://\S+$' and char_length(maps_url) <= 500));
 alter table public.shop_contacts add column if not exists instagram text check (instagram is null or char_length(instagram) <= 80);
-alter table public.shop_contacts add column if not exists tax_no text check (tax_no is null or tax_no ~ '^[0-9]{10,11}$');
+alter table public.shop_contacts add column if not exists tax_no text check (tax_no is null or tax_no ~ '^[0-9]{10}$');
 alter table public.shop_contacts add column if not exists geo_lat double precision;
 alter table public.shop_contacts add column if not exists geo_lng double precision;
 alter table public.shop_contacts add column if not exists geo_acc int;
