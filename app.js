@@ -207,6 +207,9 @@
     NOT_ADMIN: 'Bu ekran sadece yönetici içindir.',
     SETUP_MISSING: 'Kurulum eksik: veritabanının yeni parçası çalıştırılmamış. ajandoapp.github.io/kurulum sayfasında "Hepsini kopyala" ile çalıştır.',
     OWNER_NAME_INVALID: 'Adını ve soyadını yaz.',
+    ADDRESS_INVALID: 'Açık adresi yaz: mahalle, cadde ya da sokak ve kapı numarası.',
+    TAX_INVALID: 'Vergi numarası 10 haneli olmalı. Bilmiyorsan boş bırak.',
+    MAPS_INVALID: 'Harita bağlantısı https:// ile başlamalı. Bilmiyorsan boş bırak.',
     NOSHOW_BLOCKED: 'Bu numarayla online randevu alınamıyor: önceki randevulara gelinmemiş. Randevu için işletmeyi ara.',
     INVITE_INVALID: 'Davet kodu yanlış ya da süresi dolmuş. İşletme sahibinden yeni kod iste.',
     OWNS_SHOP: 'Bu hesabın kendi işletmesi var. Çalışan olarak katılmak için başka bir e-postayla kayıt ol.',
@@ -349,8 +352,8 @@
       this.setSession(d);
       return d;
     },
-    async signUp(email, password) {
-      const d = await this.raw(`/auth/v1/signup?redirect_to=${encodeURIComponent(siteUrl())}`, { method: 'POST', body: { email, password }, anon: true });
+    async signUp(email, password, data) {
+      const d = await this.raw(`/auth/v1/signup?redirect_to=${encodeURIComponent(siteUrl())}`, { method: 'POST', body: { email, password, data: data || {} }, anon: true });
       if (d && d.access_token) this.setSession(d);
       return d;
     },
@@ -1247,6 +1250,7 @@
       <label for="r-email">E-posta</label><input id="r-email" name="email" type="email" required autocomplete="email">
       <button class="btn">Sıfırlama bağlantısı gönder</button>
       <button type="button" class="lnk" data-act="auth-tab" data-v="login">Girişe dön</button></form>`
+    : t === 'signup' ? wizardHtml(true)
     : `<form data-form="${t}" class="card" novalidate>
       <label for="a-email">E-posta</label><input id="a-email" name="email" type="email" required autocomplete="email">
       <label for="a-pass">Şifre</label><input id="a-pass" name="password" type="password" required minlength="8" autocomplete="${t === 'signup' ? 'new-password' : 'current-password'}">
@@ -1255,25 +1259,63 @@
       ${t === 'login' ? '<button type="button" class="lnk" data-act="auth-tab" data-v="reset">Şifremi unuttum</button>' : ''}
     </form>`}`;
   }
+  // Kayıt sihirbazı: işletme, konum, doğrulama (+ hesap). Kayıtta yazılanlar hesaba da saklanır;
+  // e-posta onayından sonra ilk girişte form dolu gelir.
+  const SW_STEPS = ['İşletme', 'Konum', 'Doğrulama', 'Hesap'];
+  function shopDraft() {
+    const m = api.session && api.session.user && api.session.user.user_metadata;
+    return { ...((m && m.shop) || {}), ...(store.get('rv_shop_draft', null) || {}) };
+  }
+  function geoNote(lat, lng, acc) {
+    if (!lat) return 'İşletmendeysen bu düğmeye bas. Müşteriler seni haritada tam yerinde görür, onayın da hızlanır.';
+    return `<span class="okc">✓</span> Konum alındı (±${esc(acc || '?')} m). <a href="https://www.google.com/maps?q=${esc(lat)},${esc(lng)}" target="_blank" rel="noopener">Haritada kontrol et</a>${Number(acc) > 150 ? '<br><b>Konum hassas değil.</b> İşletmenin içinde, pencere yakınında tekrar dene.' : ''}`;
+  }
+  function wizardHtml(withAccount) {
+    const dr = shopDraft();
+    const oc = catOf(S.onbCat || dr.category || S.tur);
+    const steps = withAccount ? SW_STEPS : SW_STEPS.slice(0, 3);
+    const cur = Math.min(S.swStep || 0, steps.length - 1);
+    const v = (k) => esc(dr[k] == null ? '' : String(dr[k]));
+    const pv = store.get('rv_vphoto', '');
+    const fs = (i, inner) => `<fieldset class="sw-step" data-i="${i}" ${i === cur ? '' : 'hidden'}><legend class="sw-leg">${i + 1}. ${steps[i]}</legend>${inner}
+      <div class="sw-nav">${i > 0 ? `<button type="button" class="btn sec" data-act="sw-go" data-v="${i - 1}">Geri</button>` : ''}
+      ${i < steps.length - 1 ? `<button type="button" class="btn" data-act="sw-go" data-v="${i + 1}">Devam</button>` : `<button class="btn" id="o-submit">${withAccount ? 'Hesabı aç ve başvur' : 'Başvuruyu gönder'}</button>`}</div></fieldset>`;
+    return `<form data-form="${withAccount ? 'signup' : 'onboard'}" class="card sw" novalidate>
+      <ol class="sw-bar" aria-label="Kayıt adımları">${steps.map((x, i) => `<li class="${i < cur ? 'done' : ''}" ${i === cur ? 'aria-current="step"' : ''}><span>${i + 1}</span>${x}</li>`).join('')}</ol>
+      ${fs(0, `<fieldset class="cat-pick"><legend>İşletme türün</legend>
+          ${Object.values(CATS).map((c) => `<label class="cat-opt"><input type="radio" name="category" value="${c.key}" ${oc.key === c.key ? 'checked' : ''} data-act="onb-cat" data-v="${c.key}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${c.label}</b></label>`).join('')}
+        </fieldset>
+        <p class="hint">Fiyat listesindeki hazır hizmetler ve ekrandaki kelimeler türüne göre gelir (örneğin ${esc(oc.pros)}). Sonra Ayarlar'dan değiştirebilirsin.</p>
+        <label for="o-name">${oc.Shop} adı (tabelada yazan)</label><input id="o-name" name="name" required minlength="2" maxlength="80" value="${v('name')}" placeholder="${esc(NAME_PH[oc.key] || 'Örn. Lavanta Güzellik')}">
+        <label for="o-phone">${oc.Shop} telefonu (isteğe bağlı, müşteriler görür)</label><input id="o-phone" name="phone" type="tel" inputmode="tel" value="${v('phone')}" placeholder="0312 xxx xx xx ya da 05xx xxx xx xx">
+        <label for="o-staff">${oc.ProsPoss} (isteğe bağlı; sen de çalışıyorsan kendi adını da yaz)</label><input id="o-staff" name="staff" maxlength="300" value="${v('staff')}" placeholder="${oc.crewPh}" autocomplete="off">
+        <p class="hint">Virgülle ayırarak yaz. Sonra fiyat listesinde hepsine tek seferde fiyat verirsin.</p>`)}
+      ${fs(1, `<label for="o-dist">Semt</label><select id="o-dist" name="district">${Object.keys(PLACES).map((k) => `<option ${dr.district === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}<option value="" ${dr.district === '' ? 'selected' : ''}>Diğer</option></select>
+        <label for="o-addr">Açık adres</label><textarea id="o-addr" name="address" required minlength="8" maxlength="200" rows="2" autocomplete="street-address" placeholder="Mahalle, cadde/sokak, numara">${v('address')}</textarea>
+        <input type="hidden" name="lat" value="${v('lat')}"><input type="hidden" name="lng" value="${v('lng')}"><input type="hidden" name="acc" value="${v('acc')}">
+        <button type="button" class="btn sec" data-act="geo" data-v="">📍 Şu an işletmemdeyim, konumu al</button>
+        <p class="hint" id="geo-st">${geoNote(dr.lat, dr.lng, dr.acc)}</p>
+        <label for="o-maps">Google Haritalar'daki işletme bağlantın (varsa)</label><input id="o-maps" name="maps_url" type="url" inputmode="url" maxlength="500" value="${v('maps_url')}" placeholder="https://maps.app.goo.gl/…">
+        <label for="o-ig">Instagram hesabın (varsa)</label><input id="o-ig" name="instagram" maxlength="60" value="${v('instagram')}" placeholder="@isletmen" autocomplete="off" autocapitalize="off">
+        <p class="hint">Bu ikisi zorunlu değil ama varsa işletmeni çok daha hızlı onaylarız.</p>`)}
+      ${fs(2, `<p class="mut">Uygulamada sadece gerçek işletmeler olsun diye her başvuruyu tek tek kontrol ediyoruz: seni arıyoruz, tabelanı ve adresini kontrol ediyoruz. Bu bölümdeki bilgiler müşterilere gösterilmez.</p>
+        <label for="o-owner">Adın ve soyadın</label><input id="o-owner" name="owner_name" required minlength="2" maxlength="80" autocomplete="name" value="${v('owner_name')}">
+        <label for="o-mobile">Cep telefonun (seni bu numaradan arayacağız)</label><input id="o-mobile" name="owner_phone" type="tel" inputmode="tel" required placeholder="05xx xxx xx xx" autocomplete="tel" value="${v('owner_phone') ? '0' + v('owner_phone') : ''}">
+        <label for="vphoto">İşletmenin dışarıdan, tabelası görünen bir fotoğrafı</label>
+        <input id="vphoto" type="file" accept="image/*">
+        <img id="vphoto-pv" class="vphoto-pv" alt="Seçtiğin tabela fotoğrafı" ${pv ? `src="${pv}"` : 'hidden'}>
+        <p class="hint">Onayı en çok hızlandıran şey bu. Fotoğraf aynı zamanda ${oc.shopGen} kapak fotoğrafı olur, sonra değiştirebilirsin.</p>
+        <label for="o-tax">Vergi numarası (isteğe bağlı)</label><input id="o-tax" name="tax_no" inputmode="numeric" maxlength="10" value="${v('tax_no')}" placeholder="10 haneli" autocomplete="off">`)}
+      ${withAccount ? fs(3, `<label for="a-email">E-posta</label><input id="a-email" name="email" type="email" required autocomplete="email" value="${v('email')}">
+        <label for="a-pass">Şifre</label><input id="a-pass" name="password" type="password" required minlength="8" autocomplete="new-password">
+        <p class="hint">En az 8 karakter. Kayıt olarak <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">kullanım koşullarını</a> kabul edersin ve <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">gizlilik politikasını</a> okuduğunu onaylarsın.</p>`) : ''}
+    </form>`;
+  }
   function onboardHtml() {
-    const oc = catOf(S.onbCat || S.tur);
+    const dr = shopDraft();
     return `${setupBanner()}<h1>İşletmeni oluştur</h1>
-    <form data-form="onboard" class="card" novalidate>
-      <fieldset class="cat-pick"><legend>İşletme türün</legend>
-        ${Object.values(CATS).map((c) => `<label class="cat-opt"><input type="radio" name="category" value="${c.key}" ${oc.key === c.key ? 'checked' : ''} data-act="onb-cat" data-v="${c.key}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${c.label}</b></label>`).join('')}
-      </fieldset>
-      <p class="hint">Fiyat listesindeki hazır hizmetler ve ekrandaki kelimeler türüne göre gelir (örneğin ${esc(oc.pros)}). Sonra Ayarlar'dan değiştirebilirsin.</p>
-      <label for="o-name">${oc.Shop} adı</label><input id="o-name" name="name" required minlength="2" maxlength="80" placeholder="${esc(NAME_PH[oc.key] || 'Örn. Lavanta Güzellik')}">
-      <label for="o-dist">Semt</label><select id="o-dist" name="district">${Object.keys(PLACES).map((k) => `<option>${esc(k)}</option>`).join('')}<option value="">Diğer</option></select>
-      <label for="o-phone">${oc.Shop} telefonu (isteğe bağlı, müşteriler görür)</label><input id="o-phone" name="phone" type="tel" inputmode="tel" placeholder="0312 xxx xx xx ya da 05xx xxx xx xx">
-      <label for="o-staff">${oc.ProsPoss} (isteğe bağlı; sen de çalışıyorsan kendi adını da yaz)</label><input id="o-staff" name="staff" maxlength="300" placeholder="${oc.crewPh}" autocomplete="off">
-      <p class="hint">Virgülle ayırarak yaz. Sonra fiyat listesinde hepsine tek seferde fiyat verirsin.</p>
-      <h2>İşletme sahibi olduğunu doğrulayalım</h2>
-      <p class="mut">Yeni işletmeler onaylandıktan sonra müşterilere görünür. Seni bu numaradan arayıp teyit ederiz. Bu bilgiler müşterilere gösterilmez.</p>
-      <label for="o-owner">Adın ve soyadın</label><input id="o-owner" name="owner_name" required minlength="2" maxlength="80" autocomplete="name">
-      <label for="o-mobile">Cep telefonun</label><input id="o-mobile" name="owner_phone" type="tel" inputmode="tel" required placeholder="05xx xxx xx xx" autocomplete="tel">
-      <button class="btn">${oc.ShopAcc} oluştur</button>
-    </form>
+    ${dr.name ? `<p class="card status ok" role="status">Kayıtta yazdığın bilgiler hazır. Kontrol et, eksik varsa tamamla ve <b>Başvuruyu gönder</b>'e dokun.</p>` : ''}
+    ${wizardHtml(false)}
     <section class="card"><h2 style="margin-top:0">Bir işletmede çalışıyor musun?</h2>
       <p class="mut">İşletme sahibinden aldığın davet kodunu yaz. Kendi randevularını görür, "Geldi" işaretlersin.</p>
       <form data-form="claim" novalidate><label for="cl-code">Davet kodu</label><input id="cl-code" name="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -1466,7 +1508,10 @@
     const goBtn = S.route && S.route.tab === 'ayarlar' ? '' : '<a class="btn sec" href="#/berber/ayarlar">Ayarlara git</a>';
     if (st === 'pending') {
       return `<section class="card status pending" role="status"><h2>${Wm().ShopGen} onay bekliyor</h2>
-        <p>${m.contact ? `İşletme sahibi olduğunu teyit etmek için seni <b>${esc(fmtPhone(m.contact.owner_phone))}</b> numarasından arayacağız.` : '<b>Onay için Ayarlar\'da adını ve cep telefonunu gir.</b>'} Onaylanınca müşteriler ${Wm().shopAccPoss} görür ve randevu alabilir.</p>
+        <p>${m.contact ? `Başvurunu inceliyoruz. İşletme sahibi olduğunu teyit etmek için seni <b>${esc(fmtPhone(m.contact.owner_phone))}</b> numarasından arayacağız.` : '<b>Onay için Ayarlar\'da adını ve cep telefonunu gir.</b>'} Onaylanınca müşteriler ${Wm().shopAccPoss} görür ve randevu alabilir. Genelde 1 iş günü içinde dönüyoruz.</p>
+        ${m.contact && !m.contact.verify_photo ? `<div class="vlate"><p><b>Onayı hızlandır:</b> işletmenin dışarıdan, tabelası görünen bir fotoğrafını ekle.</p>
+          <label class="btn sec" for="vphoto-late">📷 Tabela fotoğrafı ekle</label><input id="vphoto-late" type="file" accept="image/*" class="sr-only"></div>` : ''}
+        ${m.contact && m.contact.verify_photo ? '<p class="mut"><span class="okc">✓</span> Tabela fotoğrafın alındı.</p>' : ''}
         ${todo ? `<p class="mut">Bu sırada şunları tamamla:</p>${todo}${goBtn}` : ''}</section>`;
     }
     if (st === 'rejected') {
@@ -2293,13 +2338,28 @@
     const rej = rows.filter((r) => !r.is_active && !r.pending);
     const card = (r) => {
       const text = `Merhaba ${(r.owner_name || '').split(' ')[0]}, ${APP} uygulamasına ${r.name} adıyla ${catOf(r.category).label.toLocaleLowerCase('tr')} başvurusu yaptın. İşletme sahibi olduğunu teyit etmek için yazıyoruz.`;
-      return `<li class="card"><div class="row"><h3>${esc(r.name)}</h3><span class="badge ${r.is_active ? 'st-completed' : r.pending ? 'st-confirmed' : 'st-cancelled'}">${r.is_active ? 'Yayında' : r.pending ? 'Onay bekliyor' : 'Reddedildi'}</span></div>
-        <p class="mut">${esc([r.address, r.district].filter(Boolean).join(', ') || 'Adres girilmedi')}, başvuru ${esc(dLabel(dateOf(r.created_at), { day: 'numeric', month: 'long' }))}</p>
-        <p><b>${esc(r.owner_name || 'Ad girilmedi')}</b>${r.owner_phone ? `, ${esc(fmtPhone(r.owner_phone))}` : ', <span class="hot">telefon girilmedi</span>'}${r.email ? `<br><span class="mut">${esc(r.email)}</span>` : ''}</p>
+      const ck = r.checks || {};
+      const where = [r.address, r.district && !String(r.address || '').includes(r.district) ? r.district : '', 'Ankara'].filter(Boolean).join(', ');
+      const qs = encodeURIComponent(`${r.name} ${r.district || ''} Ankara`);
+      const chk = (k, t) => `<label class="chk"><input type="checkbox" data-act="admin-chk" data-shop="${r.id}" data-v="${k}" ${ck[k] ? 'checked' : ''}> ${t}</label>`;
+      const sim = r.similar || [];
+      return `<li class="card adm"><div class="row"><h3>${esc(r.name)}</h3><span class="badge ${r.is_active ? 'st-completed' : r.pending ? 'st-confirmed' : 'st-cancelled'}">${r.is_active ? 'Yayında' : r.pending ? 'Onay bekliyor' : 'Reddedildi'}</span></div>
+        <p class="mut">${esc(catOf(r.category).label)} · başvuru ${esc(dLabel(dateOf(r.created_at), { day: 'numeric', month: 'long' }))}</p>
+        ${sim.length ? `<p class="hot" role="alert">⚠ Benzer kayıt: ${sim.map((x) => `${esc(x.name)} (${esc(x.why)})`).join(', ')}</p>` : ''}
+        ${r.verify_photo ? `<a href="${esc(api.photoUrl(r.verify_photo))}" target="_blank" rel="noopener"><img class="adm-photo" src="${esc(api.photoUrl(r.verify_photo))}" alt="${esc(r.name)} tabela fotoğrafı" loading="lazy"></a>` : '<p class="hot">Tabela fotoğrafı yok</p>'}
+        <p>${esc(where || 'Adres girilmedi')}<br>
+          ${r.lat != null ? `<a href="https://www.google.com/maps?q=${r.lat},${r.lng}" target="_blank" rel="noopener">Kayıtlı konum</a>` : '<span class="hot">Konum yok</span>'}
+          ${r.geo_lat != null ? ` · <span class="okc">✓</span> işletmede alındı (±${esc(r.geo_acc || '?')} m)` : ' · konum semt merkezi (işletmede alınmadı)'}</p>
+        <p class="adm-links"><a href="https://www.google.com/maps/search/?api=1&query=${qs}" target="_blank" rel="noopener">Haritalarda ara</a>
+          <a href="https://www.google.com/search?q=${qs}" target="_blank" rel="noopener">Google'da ara</a>
+          ${r.maps_url ? `<a href="${esc(r.maps_url)}" target="_blank" rel="noopener">Verdiği harita linki</a>` : ''}
+          ${r.instagram ? `<a href="https://instagram.com/${esc(encodeURIComponent(r.instagram))}" target="_blank" rel="noopener">@${esc(r.instagram)}</a>` : ''}</p>
+        <p><b>${esc(r.owner_name || 'Ad girilmedi')}</b>${r.owner_phone ? `, ${esc(fmtPhone(r.owner_phone))}` : ', <span class="hot">telefon girilmedi</span>'}${r.phone ? ` · işletme ${esc(fmtPhone(r.phone))}` : ''}${r.email ? `<br><span class="mut">${esc(r.email)}</span>` : ''}${r.tax_no ? `<br><span class="mut">Vergi no: ${esc(r.tax_no)}</span>` : ''}</p>
         <p class="mut">${r.staff_count} personel, ${r.service_count} hizmet, ${r.appt_count} randevu${r.review_note ? `. Not: ${esc(r.review_note)}` : ''}</p>
+        ${r.pending ? `<fieldset class="adm-chk"><legend>Kontrol listesi</legend>${chk('call', 'Sahibini aradım, teyit etti')}${chk('photo', 'Tabela fotoğrafı isimle uyuşuyor')}${chk('maps', 'Haritada / Google\'da işletme var')}${chk('address', 'Adres ve konum doğru')}</fieldset>` : ''}
         <div class="acts">
           ${r.owner_phone ? `<a class="sm" href="tel:0${esc(r.owner_phone)}">Ara</a><a class="sm" href="${esc(waLink(r.owner_phone, text))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
-          ${r.is_active ? '' : `<button class="sm pri" data-act="admin-ok" data-v="${r.id}">Onayla</button>`}
+          ${r.is_active ? '' : `<button class="sm pri" data-act="admin-ok" data-v="${r.id}" ${ck.call ? '' : 'data-two="1"'}>${ck.call ? 'Onayla' : 'Aramadan onayla'}</button>`}
         </div>
         ${r.is_active || r.pending ? `<form data-form="admin-no" class="svc-row" novalidate><input type="hidden" name="id" value="${r.id}">
           <label for="an-${r.id}">${r.is_active ? 'Yayından kaldırma nedeni' : 'Reddetme nedeni'} (işletme sahibi görür)</label><input id="an-${r.id}" name="note" maxlength="200">
@@ -2380,6 +2440,87 @@
   // ===================================================================
   // Etkileşimler
   // ===================================================================
+  // Kayıt sihirbazı yardımcıları
+  function draftFrom(d) {
+    const name = String(d.name || '').trim();
+    if (name.length < 2) throw new AppError('NAME_INVALID');
+    const address = String(d.address || '').trim();
+    if (address.length < 8) throw new AppError('ADDRESS_INVALID');
+    const owner = String(d.owner_name || '').trim();
+    if (owner.length < 2) throw new AppError('OWNER_NAME_INVALID');
+    const mobile = normPhone(d.owner_phone);
+    if (!mobile) throw new AppError('PHONE_INVALID');
+    const phone = d.phone ? normAnyPhone(d.phone) : '';
+    if (d.phone && !phone) throw new AppError('SHOP_PHONE_INVALID');
+    const tax = String(d.tax_no || '').replace(/\D/g, '');
+    if (tax && tax.length !== 10) throw new AppError('TAX_INVALID');
+    const maps = String(d.maps_url || '').trim();
+    if (maps && !/^https:\/\/\S+$/.test(maps)) throw new AppError('MAPS_INVALID');
+    const lat = Number(d.lat), lng = Number(d.lng);
+    const gps = d.lat && isFinite(lat) && isFinite(lng);
+    return { category: CATS[d.category] ? d.category : 'berber', name, phone, staff: String(d.staff || '').slice(0, 300), district: d.district || '', address,
+      lat: gps ? lat : null, lng: gps ? lng : null, acc: gps ? Number(d.acc) || null : null, maps_url: maps, instagram: String(d.instagram || '').trim().replace(/^@/, '').slice(0, 60),
+      owner_name: owner, owner_phone: mobile, tax_no: tax };
+  }
+  // Son adımda değilken Enter'a basılırsa gönderme, sonraki adıma geç
+  function wizNext(form) {
+    const box = form && form.querySelector('.sw-step:not([hidden])');
+    const nx = box && box.querySelector('[data-act="sw-go"]:last-of-type');
+    if (!box || box.querySelector('#o-submit') || !nx || Number(nx.dataset.v) < Number(box.dataset.i)) return false;
+    nx.click(); return true;
+  }
+  function saveDraft(form) {
+    if (!form) return;
+    const o = {};
+    new FormData(form).forEach((val, k) => { if (k !== 'password' && typeof val === 'string') o[k] = val; });
+    if (o.owner_phone) o.owner_phone = normPhone(o.owner_phone) || '';
+    store.set('rv_shop_draft', o);
+  }
+  async function draftPhoto() {
+    if (S.vphoto) return S.vphoto;
+    const u = store.get('rv_vphoto', '');
+    if (!u) return null;
+    try { return await (await fetch(u)).blob(); } catch { return null; }
+  }
+  async function createShop(dr) {
+    const c = PLACES[dr.district];
+    const row = { owner_id: api.uid(), name: dr.name, slug: `${slugify(dr.name)}-${rand4()}`, district: dr.district, address: dr.address, phone: dr.phone,
+      lat: dr.lat != null ? dr.lat : (c ? c[0] : null), lng: dr.lng != null ? dr.lng : (c ? c[1] : null), category: dr.category };
+    let created;
+    try { [created] = await api.insert('shops', [row]); } catch (e) {
+      if (e.code !== 'DUPLICATE') throw e;
+      row.slug = `${slugify(dr.name)}-${rand4()}`;
+      try { [created] = await api.insert('shops', [row]); } catch (e2) { if (e2.code !== 'DUPLICATE') throw e2; }
+    }
+    if (!created) { await loadMyShop(true); created = S.my.shop; }
+    const contact = { shop_id: created.id, owner_name: dr.owner_name, owner_phone: dr.owner_phone, maps_url: dr.maps_url || null, instagram: dr.instagram || null, tax_no: dr.tax_no || null,
+      geo_lat: dr.lat, geo_lng: dr.lng, geo_acc: dr.acc };
+    await api.upsert('shop_contacts', [contact], 'shop_id').catch(async (e) => {
+      // 17. parça kurulmadıysa eski alanlarla dene
+      if (e.code === 'SETUP_MISSING' || e.code === 'UNKNOWN') await api.upsert('shop_contacts', [{ shop_id: created.id, owner_name: dr.owner_name, owner_phone: dr.owner_phone }], 'shop_id').catch(fail);
+      else fail(e);
+    });
+    const crewNames = [...new Set(String(dr.staff || '').split(/[,;\n]/).map((x) => x.trim()).filter((x) => x.length >= 2).map((x) => x.slice(0, 60)))].slice(0, 12);
+    if (crewNames.length) await api.insert('staff', crewNames.map((n) => ({ shop_id: created.id, name: n, title: catOf(dr.category).title }))).catch(fail);
+    const blob = await draftPhoto();
+    if (blob) await uploadVerifyPhoto(created.id, blob, true).catch(fail);
+    store.del('rv_shop_draft'); store.del('rv_vphoto'); S.vphoto = null; S.swStep = 0;
+    S.disc = null;
+    await loadMyShop(true);
+    go('#/berber');
+    const ow = catOf(dr.category);
+    toast(`Başvurun alındı. ${ow.ShopGen} onaylanınca müşteriler görür; bu sırada fiyat listeni hazırla.`);
+  }
+  async function uploadVerifyPhoto(shopId, blob, cover) {
+    const path = `${shopId}/tabela-${Date.now()}-${rand4()}.jpg`;
+    await api.upload(path, blob);
+    await api.patch('shop_contacts', `shop_id=eq.${shopId}`, { verify_photo: path }).catch(() => {});
+    if (cover) {
+      const cur = (S.my && S.my.shop && S.my.shop.id === shopId && S.my.shop.photos) || [];
+      await api.patch('shops', `id=eq.${shopId}`, { photos: [path, ...cur].slice(0, 8) });
+    }
+    return path;
+  }
   function twoStep(btn) {
     if (btn.dataset.armed === '1') { clearTimeout(twoStep.t); btn.dataset.armed = ''; return true; }
     $$('[data-armed="1"]').forEach((b) => { b.dataset.armed = ''; b.textContent = b.dataset.label; });
@@ -2499,6 +2640,38 @@
     'cat-open': () => { S.catOpen = true; redraw(); },
     quick: (btn) => { const t = btn.dataset.v.toLocaleLowerCase('tr'); S.search = S.search.trim().toLocaleLowerCase('tr') === t ? '' : t; redraw(); },
     // Kayıtta tür seçilince formu silmeden kelimeleri değiştir
+    'sw-go': (el) => {
+      const f = el.form; const to = Number(el.dataset.v); const box = el.closest('.sw-step'); const cur = Number(box.dataset.i);
+      if (to > cur) {
+        for (const x of box.querySelectorAll('input:not([type="hidden"]):not([type="file"]),select,textarea')) {
+          if (!x.checkValidity()) { x.reportValidity(); x.focus(); return; }
+        }
+        if (cur === 2 && !normPhone(f.owner_phone.value)) { toast(MSG.PHONE_INVALID, true); f.owner_phone.focus(); return; }
+        if (cur === 2 && f.tax_no.value && f.tax_no.value.replace(/\D/g, '').length !== 10) { toast(MSG.TAX_INVALID, true); f.tax_no.focus(); return; }
+      }
+      S.swStep = to; saveDraft(f);
+      f.querySelectorAll('.sw-step').forEach((x) => { x.hidden = Number(x.dataset.i) !== to; });
+      f.querySelectorAll('.sw-bar li').forEach((li, i) => { li.classList.toggle('done', i < to); if (i === to) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+      f.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70);
+      const first = f.querySelector(`.sw-step[data-i="${to}"] input:not([type="hidden"]):not([type="radio"]):not([type="file"]),.sw-step[data-i="${to}"] textarea`);
+      if (first && !first.value) first.focus({ preventScroll: true });
+    },
+    geo: (el) => {
+      const f = el.form; const st = f.querySelector('#geo-st');
+      if (!navigator.geolocation) { st.textContent = 'Telefonun konum vermiyor. Semt ve açık adres yeterli.'; return; }
+      st.textContent = 'Konum alınıyor…';
+      navigator.geolocation.getCurrentPosition((p) => {
+        f.lat.value = p.coords.latitude.toFixed(6); f.lng.value = p.coords.longitude.toFixed(6); f.acc.value = Math.round(p.coords.accuracy);
+        st.innerHTML = geoNote(f.lat.value, f.lng.value, f.acc.value);
+        saveDraft(f);
+      }, (e) => {
+        st.textContent = e.code === 1 ? 'Konum izni verilmedi. Telefon ayarından tarayıcıya konum izni verip tekrar dene ya da semt ve adresle devam et.' : 'Konum alınamadı. Tekrar dene ya da semt ve adresle devam et.';
+      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    },
+    'admin-chk': (el) => busy(el, async () => {
+      const r = S.adminRows.find((x) => x.id === el.dataset.shop);
+      r.checks = await api.rpc('admin_check', { p_shop: el.dataset.shop, p_key: el.dataset.v, p_val: el.checked });
+    }),
     'onb-cat': (el) => {
       S.onbCat = el.value;
       const c = catOf(el.value);
@@ -2509,7 +2682,6 @@
       f.querySelector('#o-staff').placeholder = c.crewPh;
       f.querySelector('#o-name').placeholder = NAME_PH[c.key] || '';
       const hint = f.querySelector('.cat-pick + .hint'); if (hint) hint.textContent = `Fiyat listesindeki hazır hizmetler ve ekrandaki kelimeler türüne göre gelir (örneğin ${c.pros}). Sonra Ayarlar'dan değiştirebilirsin.`;
-      const b = f.querySelector('button.btn'); if (b) b.textContent = `${c.ShopAcc} oluştur`;
     },
     'wa-rem': (el) => {
       const done = store.get('rv_wa_rem', []) || [];
@@ -2614,7 +2786,7 @@
     'pick-cancel': () => { const t = S.my.pick; S.my.pick = null; redraw(); const b = t && $(`[data-act="slot-pick"][data-v="${t.staff}|${t.t}"]`); if (b) b.focus(); },
     'goto-appt': (btn) => { const el = $(`#appt-${btn.dataset.v}`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } },
     unblock: (btn) => busy(btn, async () => { await api.del('appointments', `id=eq.${btn.dataset.v}`); await refreshMy('day'); toast('Saat açıldı, müşteriler yeniden alabilir.'); }),
-    'admin-ok': (btn) => busy(btn, async () => { await api.rpc('admin_review_shop', { p_shop: btn.dataset.v, p_approve: true, p_note: null }); await loadAdmin(); S.disc = null; redraw(); toast('İşletme onaylandı, artık müşterilere görünüyor.'); }),
+    'admin-ok': (btn) => { if (btn.dataset.two && !twoStep(btn)) return; busy(btn, async () => { await api.rpc('admin_review_shop', { p_shop: btn.dataset.v, p_approve: true, p_note: null }); await loadAdmin(); S.disc = null; redraw(); toast('İşletme onaylandı, artık müşterilere görünüyor.'); }); },
     release: () => { releaseHold(); redraw(); const h = $('#h-slot'); if (h) h.scrollIntoView({ block: 'start' }); },
     'cancel-bk': (btn) => { if (!twoStep(btn)) return; busy(btn, async () => { await api.rpc('cancel_booking', { p_token: btn.dataset.v }); S.disc = null; await loadMine(); redraw(); toast('Randevun iptal edildi.'); }); },
     'auth-tab': (el, ev) => { ev.preventDefault(); S.authTab = el.dataset.v; redraw(); const f = $('#a-email') || $('#r-email'); if (f) f.focus(); },
@@ -2921,11 +3093,22 @@
       toast('Giriş yapıldı.');
       render({ force: true });
     },
-    async signup(d) {
+    async signup(d, form) {
+      if (wizNext(form)) return;
+      const dr = draftFrom(d);
+      const email = String(d.email || '').trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) throw new AppError('BAD_LOGIN');
       if (String(d.password || '').length < 8) throw new AppError('WEAK_PASSWORD');
-      const r = await api.signUp(String(d.email || '').trim(), d.password);
-      if (r && r.access_token) { S.my = null; toast('Hesabın oluşturuldu.'); render({ force: true }); }
-      else { S.authTab = 'login'; redraw(); toast('Hesabın oluşturuldu. E-postana gelen bağlantıya dokun, sonra giriş yap.'); }
+      saveDraft(form);
+      const r = await api.signUp(email, d.password, { shop: dr });
+      if (r && r.access_token) {
+        S.my = null;
+        await createShop(dr);
+      } else {
+        S.authTab = 'login'; S.swStep = 3; redraw();
+        const e = $('#a-email'); if (e) e.value = email;
+        toast('Hesabın açıldı. E-postana gelen bağlantıya dokun, sonra giriş yap. İşletme bilgilerin kayıtlı, tekrar yazmayacaksın.');
+      }
     },
     async recover(d) {
       await api.recover(String(d.email || '').trim());
@@ -2939,34 +3122,7 @@
       toast('Şifren güncellendi.');
       go('#/berber');
     },
-    async onboard(d) {
-      const name = String(d.name || '').trim();
-      if (name.length < 2) throw new AppError('NAME_INVALID');
-      const owner = String(d.owner_name || '').trim();
-      if (owner.length < 2) throw new AppError('OWNER_NAME_INVALID');
-      const mobile = normPhone(d.owner_phone);
-      if (!mobile) throw new AppError('PHONE_INVALID');
-      const phone = d.phone ? normAnyPhone(d.phone) : '';
-      if (d.phone && !phone) throw new AppError('SHOP_PHONE_INVALID');
-      const c = PLACES[d.district];
-      const cat = CATS[d.category] ? d.category : 'berber';
-      const row = { owner_id: api.uid(), name, slug: `${slugify(name)}-${rand4()}`, district: d.district || '', phone, lat: c ? c[0] : null, lng: c ? c[1] : null, category: cat };
-      let created;
-      try { [created] = await api.insert('shops', [row]); } catch (e) {
-        if (e.code !== 'DUPLICATE') throw e;
-        row.slug = `${slugify(name)}-${rand4()}`;
-        try { [created] = await api.insert('shops', [row]); } catch (e2) { if (e2.code !== 'DUPLICATE') throw e2; }
-      }
-      if (!created) { await loadMyShop(true); created = S.my.shop; }
-      if (created) await api.upsert('shop_contacts', [{ shop_id: created.id, owner_name: owner, owner_phone: mobile }], 'shop_id').catch(fail);
-      const crewNames = [...new Set(String(d.staff || '').split(/[,;\n]/).map((x) => x.trim()).filter((x) => x.length >= 2).map((x) => x.slice(0, 60)))].slice(0, 12);
-      if (created && crewNames.length) await api.insert('staff', crewNames.map((n) => ({ shop_id: created.id, name: n, title: catOf(cat).title }))).catch(fail);
-      S.disc = null;
-      await loadMyShop(true);
-      go('#/berber/ayarlar');
-      const ow = catOf(cat);
-      toast(crewNames.length ? `${ow.ShopGen} oluşturuldu ve onaya gönderildi. Şimdi fiyat listesinde fiyatlarını yaz.` : `${ow.ShopGen} oluşturuldu ve onaya gönderildi. Şimdi ${ow.prosAcc} ekle, sonra fiyat listesini doldur.`);
-    },
+    async onboard(d, form) { if (wizNext(form)) return; saveDraft(form); await createShop(draftFrom(d)); },
     async claim(d) {
       const code = String(d.code || '').replace(/\s/g, '');
       if (code.length < 6) throw new AppError('INVITE_INVALID');
@@ -3295,6 +3451,25 @@
     const t = ev.target;
     if (t.id === 'price-f') { S.filt = { ...(S.filt || {}), price: t.value }; store.set('rv_filt', S.filt); redraw(); after(S.route); return; }
     if (t.id === 'loc') { S.loc = { name: t.value, c: PLACES[t.value] || (S.loc && S.loc.c) }; store.set('rv_loc', S.loc); redraw(); }
+    else if (t.id === 'vphoto' && t.files && t.files[0]) {
+      busy(t, async () => {
+        const blob = await resize(t.files[0]);
+        S.vphoto = blob;
+        const pv = $('#vphoto-pv');
+        const small = await resize(t.files[0], 720);
+        const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(small); });
+        store.set('rv_vphoto', url);
+        if (pv) { pv.src = url; pv.hidden = false; }
+      });
+    }
+    else if (t.id === 'vphoto-late' && t.files && t.files[0]) {
+      busy(t, async () => {
+        toast('Fotoğraf yükleniyor…');
+        await uploadVerifyPhoto(S.my.shop.id, await resize(t.files[0]), !(S.my.shop.photos || []).length);
+        await loadMyShop(true); redraw();
+        toast('Fotoğraf eklendi. Teşekkürler, onayın hızlanacak.');
+      });
+    }
     else if (t.classList.contains('svc-photo') && t.files && t.files[0]) {
       const n = S.my.infoNames[Number(t.dataset.i)];
       busy(t, async () => {

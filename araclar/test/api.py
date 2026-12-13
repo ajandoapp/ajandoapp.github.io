@@ -1,3 +1,4 @@
+import os
 """Yerel test için küçük bir Supabase taklidi.
 
 /auth/v1 (kayıt, giriş, oturum), /rest/v1 (tablolar ve rpc, PostgREST'in uygulamanın
@@ -104,7 +105,7 @@ class H(BaseHTTPRequestHandler):
         pass
 
     def send(self, code, body=None, ctype='application/json'):
-        if isinstance(body, (dict, list)) or body is None and ctype == 'application/json':
+        if isinstance(body, (dict, list, bool, int, float)) or body is None and ctype == 'application/json':
             data = json.dumps(body, default=str).encode() if body is not None else b''
         elif isinstance(body, str):
             data = body.encode()
@@ -165,7 +166,7 @@ class H(BaseHTTPRequestHandler):
     def session(self, user):
         tok = 'tok-' + uuid.uuid4().hex
         TOKENS[tok] = str(user['id'])
-        u = {'id': str(user['id']), 'email': user['email'], 'role': 'authenticated'}
+        u = {'id': str(user['id']), 'email': user['email'], 'role': 'authenticated', 'user_metadata': user.get('raw_user_meta_data') or {}}
         return {'access_token': tok, 'refresh_token': 'r' + tok, 'expires_in': 3600, 'token_type': 'bearer', 'user': u}
 
     def auth(self, m, what, q):
@@ -179,17 +180,20 @@ class H(BaseHTTPRequestHandler):
                     cur.execute('select 1 from auth.users where email=%s', (b['email'].lower(),))
                     if cur.fetchone():
                         return self.send(422, {'error_code': 'user_already_exists', 'msg': 'User already registered'})
-                    cur.execute('insert into auth.users(email, encrypted_password) values (%s, %s) returning id, email',
-                                (b['email'].lower(), hashlib.sha256(b['password'].encode()).hexdigest()))
-                    return self.send(200, self.session(cur.fetchone()))
+                    cur.execute('insert into auth.users(email, encrypted_password, raw_user_meta_data) values (%s, %s, %s) returning id, email, raw_user_meta_data',
+                                (b['email'].lower(), hashlib.sha256(b['password'].encode()).hexdigest(), json.dumps(b.get('data') or {})))
+                    row = cur.fetchone()
+                    if os.environ.get('CONFIRM') == '1':
+                        return self.send(200, {'id': str(row['id']), 'email': row['email'], 'user_metadata': row['raw_user_meta_data']})
+                    return self.send(200, self.session(row))
                 if what == 'token':
                     if q.get('grant_type') == 'refresh_token':
                         t = b.get('refresh_token', '')[1:]
                         if t not in TOKENS:
                             return self.send(400, {'error': 'invalid_grant', 'error_description': 'Invalid Refresh Token'})
-                        cur.execute('select id, email from auth.users where id=%s', (TOKENS[t],))
+                        cur.execute('select id, email, raw_user_meta_data from auth.users where id=%s', (TOKENS[t],))
                         return self.send(200, self.session(cur.fetchone()))
-                    cur.execute('select id, email from auth.users where email=%s and encrypted_password=%s',
+                    cur.execute('select id, email, raw_user_meta_data from auth.users where email=%s and encrypted_password=%s',
                                 (b.get('email', '').lower(), hashlib.sha256(b.get('password', '').encode()).hexdigest()))
                     r = cur.fetchone()
                     if not r:

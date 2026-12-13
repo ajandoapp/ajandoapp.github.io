@@ -18,34 +18,57 @@ const ok = (c, msg) => { if (!c) throw new Error('BAŞARISIZ: ' + msg); console.
 (async () => {
   execSync(`mkdir -p ${SHOT} && rm -f ${SHOT}/*.png`);
   const b = await chromium.launch();
-  const own = await b.newContext({ viewport: { width: 412, height: 900 }, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'block' });
+  const own = await b.newContext({ viewport: { width: 412, height: 900 }, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'block', permissions: ['geolocation'], geolocation: { latitude: 39.90412, longitude: 32.86021, accuracy: 18 } });
   const p = await own.newPage(); watch(p, 'işletme');
   const email = `pilates${Date.now()}@test.local`;
 
-  // 1) Kayıt
+  // 1) Kayıt sihirbazı: işletme, konum, doğrulama, hesap tek akışta
   await p.goto(`${BASE}/isletme/#/berber`);
   await p.click('[data-act="auth-tab"][data-v="signup"]');
-  await p.fill('input[type="email"]', email);
-  await p.fill('input[type="password"]', 'gizli1234');
-  await p.click('form button.btn');
-  await p.waitForSelector('[data-form="onboard"]');
+  await p.waitForSelector('form[data-form="signup"] .sw-bar');
   ok((await p.$$('.cat-opt')).length === 10, '10 işletme türü seçilebiliyor');
+  ok((await p.$$('.sw-bar li')).length === 4, 'kayıt 4 adım');
 
-  // 2) Pilates seç: kelimeler değişmeli
+  // Pilates seç: kelimeler değişmeli
   await p.click('.cat-opt:has(input[value="pilates"])');
   await p.waitForFunction(() => document.querySelector('label[for="o-name"]').textContent.includes('Stüdyo'));
   ok((await p.textContent('label[for="o-staff"]')).includes('Eğitmenlerin'), 'pilates seçince "Eğitmenlerin" yazıyor');
   ok((await p.getAttribute('#o-name', 'placeholder')).includes('Pilates'), 'ad örneği türe göre');
-  await shot(p, 'kayit-pilates');
+  await p.click('.sw-step[data-i="0"] [data-act="sw-go"]');
+  ok(await p.isVisible('.sw-step[data-i="0"]'), 'ad yazmadan ilerlemiyor');
   await p.fill('#o-name', 'Denge Pilates Test');
-  await p.selectOption('#o-dist', { label: 'Çankaya' }).catch(() => p.selectOption('#o-dist', { index: 1 }));
   await p.fill('#o-staff', 'Selin, Kerem');
+  await shot(p, 'kayit-1-isletme');
+  await p.press('#o-name', 'Enter');
+  await p.waitForSelector('.sw-step[data-i="1"]:not([hidden])');
+  ok(true, 'Enter sonraki adıma geçiriyor');
+  await p.selectOption('#o-dist', { label: 'Çankaya' });
+  await p.fill('#o-addr', 'Kennedy Cd. No: 12/3, Kavaklıdere');
+  await p.click('[data-act="geo"]');
+  await p.waitForFunction(() => document.querySelector('#geo-st').textContent.includes('Konum alındı'));
+  ok(true, 'konum işletmede alındı');
+  await p.fill('#o-ig', '@dengepilatestest');
+  await shot(p, 'kayit-2-konum');
+  await p.click('.sw-step[data-i="1"] [data-act="sw-go"][data-v="2"]');
   await p.fill('#o-owner', 'Test Sahip');
   await p.fill('#o-mobile', '05321234567');
-  await p.click('[data-form="onboard"] button.btn');
-  await p.waitForFunction(() => location.hash.startsWith('#/berber') && !document.querySelector('[data-form="onboard"]'));
+  const jpg = require('fs').readFileSync('/tmp/tabela.jpg');
+  await p.setInputFiles('#vphoto', { name: 'tabela.jpg', mimeType: 'image/jpeg', buffer: jpg });
+  await p.waitForSelector('#vphoto-pv:not([hidden])').catch(() => {});
+  await shot(p, 'kayit-3-dogrulama');
+  await p.click('.sw-step[data-i="2"] [data-act="sw-go"][data-v="3"]');
+  await p.fill('#a-email', email);
+  await p.fill('#a-pass', 'gizli1234');
+  await p.click('#o-submit');
+  await p.waitForFunction(() => location.hash.startsWith('#/berber') && !document.querySelector('form[data-form="signup"]') && !document.querySelector('[data-form="onboard"]'), null, { timeout: 15000 });
   const shopId = sql(`select id from shops where name='Denge Pilates Test'`);
   ok(shopId && sql(`select category from shops where id='${shopId}'`) === 'pilates', 'stüdyo pilates türüyle kaydedildi');
+  ok(sql(`select address from shops where id='${shopId}'`).includes('Kennedy'), 'açık adres kayıtta alındı');
+  ok(sql(`select round(lat::numeric,3)::text from shops where id='${shopId}'`) === '39.904', 'işletmede alınan konum kaydedildi');
+  ok(sql(`select geo_acc::text || '|' || instagram from shop_contacts where shop_id='${shopId}'`) === '18|dengepilatestest', 'doğrulama bilgileri kaydedildi');
+  ok(sql(`select (verify_photo like '${shopId}/tabela-%')::text from shop_contacts where shop_id='${shopId}'`) === 'true', 'tabela fotoğrafı yüklendi');
+  ok(sql(`select count(*) from staff where shop_id='${shopId}'`) === '2', 'ekip kayıtta eklendi');
+  ok((await p.textContent('main')).includes('onay bekliyor'), 'onay bekliyor ekranı');
 
   // 3) Fiyat listesi: hazır pilates hizmetleri
   await p.goto(`${BASE}/isletme/#/berber/ayarlar`);
