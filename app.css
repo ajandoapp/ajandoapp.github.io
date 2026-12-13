@@ -368,7 +368,7 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .cat-opt:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
 /* Tür seçici */
 .cat-berber { --tc: #C7D7EE; } .cat-kuafor { --tc: #F2D3E2; } .cat-guzellik { --tc: #F7DCCB; } .cat-spa { --tc: #DCE6CF; } .cat-pilates { --tc: #F9D9CB; }
-.cat-saglik { --tc: #CFE6F2; } .cat-dovme { --tc: #D9D4E4; } .cat-pet { --tc: #FBE3BE; } .cat-oto { --tc: #CBE3E0; } .cat-ders { --tc: #DDD8F0; }
+.cat-saglik { --tc: #CFE6F2; } .cat-cicek { --tc: #F9D3DC; } .cat-dovme { --tc: #D9D4E4; } .cat-pet { --tc: #FBE3BE; } .cat-oto { --tc: #CBE3E0; } .cat-ders { --tc: #DDD8F0; }
 .cat-grid-wrap { margin: 4px 0 14px; }
 .cat-q { font-weight: 800; font-size: 17px; margin: 0 0 8px; }
 .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
@@ -392,7 +392,7 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .demo-note { background: #F3EFFB; color: #3A2E5C; border: 1px solid #D6CCEE; border-radius: 12px; padding: 10px 12px; font-size: 14.5px; }
 @media (prefers-color-scheme: dark) {
   .cat-berber { --tc: #23334A; } .cat-kuafor { --tc: #3E2433; } .cat-guzellik { --tc: #432B20; } .cat-spa { --tc: #2B3622; } .cat-pilates { --tc: #452A1F; }
-  .cat-saglik { --tc: #1E3644; } .cat-dovme { --tc: #2F2A3B; } .cat-pet { --tc: #45331A; } .cat-oto { --tc: #1D3836; } .cat-ders { --tc: #2D2945; }
+  .cat-saglik { --tc: #1E3644; } .cat-cicek { --tc: #45212B; } .cat-dovme { --tc: #2F2A3B; } .cat-pet { --tc: #45331A; } .cat-oto { --tc: #1D3836; } .cat-ders { --tc: #2D2945; }
   .badge.demo { background: #2E2547; color: #CFC2F2; } .badge.cls { background: #1A2E48; color: #A8C8F0; }
   .demo-note { background: #221C33; color: #DCD3F5; border-color: #3E3460; }
 }
@@ -460,3 +460,37 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .adm-chk legend { font-weight: 700; padding: 0 4px; }
 .adm-chk .chk { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 500; }
 .adm-chk .chk input { width: 22px; height: 22px; }
+
+/* Çiçek seçici ve önemli günler */
+.fl-promo { display: grid; gap: 8px; margin: 4px 0 12px; }
+.fl-promo .btn { margin: 0; }
+.ff { display: grid; gap: 4px; }
+.ff-q { font-weight: 800; margin: 6px 0 4px; }
+.ff .chips { flex-wrap: wrap; }
+.fl-tip { border-left: 4px solid #D6336C; }
+.fl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.fl-grid.mini { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); margin: 8px 0; }
+.fl-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; margin: 0; }
+.fl-card img, .fl-noimg { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--line); }
+.fl-noimg { display: grid; place-items: center; font-size: 48px; }
+.fl-tx { display: flex; flex-direction: column; gap: 3px; padding: 10px; flex: 1; min-width: 0; }
+.fl-tx b { line-height: 1.25; }
+.fl-pr { font-weight: 800; font-size: 17px; }
+.fl-tx .btn { margin-top: auto; padding: 10px; min-height: 44px; font-size: 15px; }
+.fl-tx .desc { color: var(--mut); }
+.dl { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 12px 0; min-width: 0; }
+.dl legend { font-weight: 800; padding: 0 4px; }
+.dl textarea, .day-form textarea { width: 100%; font: inherit; }
+.sm-chips .chip { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+.days { display: grid; gap: 10px; }
+.day { display: flex; gap: 12px; align-items: flex-start; margin: 0; }
+.day-date { flex: none; width: 58px; text-align: center; border-radius: 12px; background: var(--tc, #F9D3DC); color: #3B1220; padding: 6px 0; display: flex; flex-direction: column; }
+.day-date b { font-size: 24px; line-height: 1.1; } .day-date small { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+.day-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.day.open { border-color: #D6336C; }
+.day-quick { flex-wrap: wrap; margin: 6px 0 12px; }
+.day-mode { border: 0; padding: 0; margin: 8px 0 0; }
+.day-mode legend { font-weight: 700; margin-bottom: 4px; }
+@media (prefers-color-scheme: dark) { .day-date { background: #45212B; color: #FBD5E0; } }
+.fl-grid.mini { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; padding-bottom: 6px; }
+.dl .chk, .day-mode .chk { display: flex; gap: 10px; align-items: center; }

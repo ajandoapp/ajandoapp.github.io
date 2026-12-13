@@ -89,7 +89,11 @@
     proW('öğretmen', 'öğretmeni', 'öğretmene', 'öğretmenden', 'öğretmenin', 'öğretmenine'),
     { crewPh: 'Örn. Ayşe (Matematik), Mehmet (İngilizce)', notePh: 'Örn. 8. sınıf, LGS hazırlık', custNotePh: 'Örn. 11. sınıf, türev konusu', svcEx: 'birebir ders, grup dersi ve deneme dersi',
       reqPh: 'Örn. 8. sınıf, matematikte kesirler', bye: 'İyi dersler!', photoTip: 'Sınıf ya da çalışma ortamının fotoğrafları iyi sonuç verir.', mainPrice: 'Ders fiyatı' });
-  const NAME_PH = { berber: 'Örn. Makas & Ustura', kuafor: 'Örn. Işıl Kuaför', guzellik: 'Örn. Lavanta Güzellik', spa: 'Örn. Lotus Spa', pilates: 'Örn. Denge Pilates',
+  addCat('cicek', { label: 'Çiçekçi', plural: 'Çiçekçiler', icon: '💐', find: 'Çiçekçi bul', order: true }, CATS.berber,
+    proW('florist', 'floristi', 'floriste', 'floristten', 'floristin', 'floristine'),
+    { crewPh: 'Örn. Elif, Murat', notePh: 'Örn. Pembe tonları seviyor', custNotePh: 'Örn. Annesine her yıl orkide', svcEx: 'buket, gül, orkide ve çikolata',
+      reqPh: 'Örn. Pembe tonlar olsun, kurdele beyaz', bye: 'Güzel günlerde kullanın!', photoTip: 'Hazırladığın buketlerin ve vitrinin fotoğrafları çok iyi sonuç verir. Her ürüne de fotoğraf ekle, müşteri gözüyle seçer.', mainPrice: 'Buket fiyatı' });
+  const NAME_PH = { cicek: 'Örn. Lale Çiçekçilik', berber: 'Örn. Makas & Ustura', kuafor: 'Örn. Işıl Kuaför', guzellik: 'Örn. Lavanta Güzellik', spa: 'Örn. Lotus Spa', pilates: 'Örn. Denge Pilates',
     saglik: 'Örn. Dyt. Ayşe Kaya Beslenme', dovme: 'Örn. Mürekkep Tattoo', pet: 'Örn. Pati Veteriner Kliniği', oto: 'Örn. Parlak Oto Yıkama', ders: 'Örn. Kare Matematik Kursu' };
   const catOf = (c) => CATS[c] || CATS.berber;
   // İşletme uygulamasında: kendi işletmenin türü
@@ -207,6 +211,10 @@
     NOT_ADMIN: 'Bu ekran sadece yönetici içindir.',
     SETUP_MISSING: 'Kurulum eksik: veritabanının yeni parçası çalıştırılmamış. ajandoapp.github.io/kurulum sayfasında "Hepsini kopyala" ile çalıştır.',
     OWNER_NAME_INVALID: 'Adını ve soyadını yaz.',
+    DELIVERY_INVALID: 'Teslimat için alıcının adını ve açık adresini yaz.',
+    DAY_DATE_MISSING: 'Bu gün için tarihi seç.',
+    DAY_LIMIT: 'En fazla 30 gün ekleyebilirsin.',
+    DAY_NOT_FOUND: 'Bu gün bulunamadı, sayfayı yenile.',
     ADDRESS_INVALID: 'Açık adresi yaz: mahalle, cadde ya da sokak ve kapı numarası.',
     TAX_INVALID: 'Vergi numarası 10 haneli olmalı. Bilmiyorsan boş bırak.',
     MAPS_INVALID: 'Harita bağlantısı https:// ile başlamalı. Bilmiyorsan boş bırak.',
@@ -226,7 +234,7 @@
   const KNOWN = ['SLOT_TAKEN', 'HOLD_EXPIRED', 'NAME_INVALID', 'PHONE_INVALID', 'TOO_MANY', 'CANNOT_CANCEL', 'REVIEW_NOT_ALLOWED',
     'ALREADY_REVIEWED', 'REVIEW_INVALID', 'RATING_INVALID', 'DAY_INVALID', 'SHOP_NOT_FOUND', 'STAFF_NOT_IN_SHOP', 'SERVICE_NOT_FOR_STAFF',
     'NOT_AUTHENTICATED', 'NOT_ADMIN', 'NOSHOW_BLOCKED', 'INVITE_INVALID', 'OWNS_SHOP', 'NOT_ALLOWED',
-    'CLASS_FULL', 'ALREADY_BOOKED', 'CLASS_STARTED', 'CLASS_NOT_FOUND', 'CLASS_INVALID', 'CASH_INVALID'];
+    'CLASS_FULL', 'ALREADY_BOOKED', 'CLASS_STARTED', 'CLASS_NOT_FOUND', 'CLASS_INVALID', 'CASH_INVALID', 'DELIVERY_INVALID', 'DAY_DATE_MISSING', 'DAY_LIMIT', 'DAY_NOT_FOUND', 'CHECK_INVALID'];
   function codeOf(data, status) {
     const d = data && typeof data === 'object' ? data : {};
     const text = [d.message, d.msg, d.error_description, d.error, d.error_code, typeof data === 'string' ? data : ''].filter(Boolean).join(' ');
@@ -454,6 +462,8 @@
     if (p[0] === 'b' && p[1]) return p[2] === 'randevu' ? { name: 'book', slug: p[1] } : p[2] === 'sira' ? { name: 'queue', slug: p[1] } : { name: 'shop', slug: p[1] };
     if (p[0] === 'sira') return { name: 'queue', slug: null };
     if (p[0] === 'randevularim') return { name: 'mine' };
+    if (p[0] === 'cicek') return { name: 'flowers' };
+    if (p[0] === 'gunler') return { name: 'days', id: p[1] || null };
     if (p[0] === 'berber') return { name: 'barber', tab: p[1] || 'bugun' };
     if (BIZ) return { name: 'barber', tab: 'bugun' };
     return { name: 'discover' };
@@ -462,7 +472,7 @@
 
   function setNav(r) {
     if (BIZ) { bizNav(r); return; }
-    const tab = r.name === 'mine' ? 'mine' : r.name === 'barber' ? 'barber' : 'discover';
+    const tab = r.name === 'mine' ? 'mine' : r.name === 'days' ? 'days' : r.name === 'barber' ? 'barber' : 'discover';
     $$('.tabs a').forEach((a) => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   }
   // İşletme uygulamasında alt menü berberin bölümleridir; girişte ve usta hesabında gizlenir
@@ -660,11 +670,11 @@
   }
   // Tür seçici: seçili tür yokken kutucuk ızgarası, seçiliyken tek satır + "Değiştir"
   const CAT_SUB = {
-    berber: 'Saç, sakal, cilt bakımı', kuafor: 'Fön, boya, kesim, topuz', guzellik: 'Cilt, tırnak, kirpik, lazer epilasyon',
+    cicek: 'Buket, gül, orkide, adrese teslim', berber: 'Saç, sakal, cilt bakımı', kuafor: 'Fön, boya, kesim, topuz', guzellik: 'Cilt, tırnak, kirpik, lazer epilasyon',
     spa: 'Masaj, hamam, refleksoloji', pilates: 'Reformer, mat, yoga, grup dersi', saglik: 'Diyetisyen, fizyoterapi, psikolog',
     dovme: 'Dövme, piercing, silme', pet: 'Veteriner, aşı, pet kuaför', oto: 'Yıkama, detaylı temizlik, cila', ders: 'Özel ders, kurs, grup dersi',
   };
-  const QUICK = { guzellik: ['Lazer epilasyon', 'Cilt bakımı', 'Kirpik', 'Kalıcı oje'], pilates: ['Reformer', 'Yoga', 'Mat pilates'], saglik: ['Diyetisyen', 'Fizyoterapi', 'Psikolojik'], ders: ['LGS', 'YKS', 'Müzik', 'İngilizce'], pet: ['Aşı', 'Tıraş'], spa: ['Thai', 'Aromaterapi', 'Hamam'] };
+  const QUICK = { cicek: ['Gül', 'Buket', 'Orkide', 'Kutuda', 'Papatya'], guzellik: ['Lazer epilasyon', 'Cilt bakımı', 'Kirpik', 'Kalıcı oje'], pilates: ['Reformer', 'Yoga', 'Mat pilates'], saglik: ['Diyetisyen', 'Fizyoterapi', 'Psikolojik'], ders: ['LGS', 'YKS', 'Müzik', 'İngilizce'], pet: ['Aşı', 'Tıraş'], spa: ['Thai', 'Aromaterapi', 'Hamam'] };
   function catPickerHtml(C) {
     const n = (k) => (S.disc || []).filter((x) => (x.category || 'berber') === k).length;
     const cats = Object.values(CATS);
@@ -673,7 +683,8 @@
       const term = S.search.trim().toLocaleLowerCase('tr');
       const quick = (QUICK[C] || []).map((t) => `<button class="chip sm-chip" aria-pressed="${term === t.toLocaleLowerCase('tr')}" data-act="quick" data-v="${esc(t)}">${esc(t)}</button>`).join('');
       return `<div class="cat-bar cat-${C}"><span class="cat-ic" aria-hidden="true">${W.icon}</span><span class="cat-bar-tx"><b>${W.label}</b><small>${n(C)} yer · ${CAT_SUB[C] || ''}</small></span><button class="sm" data-act="cat-open" data-v="">Değiştir</button></div>
-      ${quick ? `<div class="chips quick-chips" role="group" aria-label="Hızlı arama">${quick}</div>` : ''}`;
+      ${quick ? `<div class="chips quick-chips" role="group" aria-label="Hızlı arama">${quick}</div>` : ''}
+      ${C === 'cicek' ? `<div class="fl-promo"><a class="btn" href="#/cicek">💐 Kime göndereceksin? Hızlı seç</a><a class="btn sec" href="#/gunler">🎁 Önemli günlerimi ekle</a></div>` : ''}`;
     }
     const tile = (c) => `<button class="cat-tile cat-${c.key}" aria-pressed="${C === c.key}" data-act="cat" data-v="${c.key}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${c.label}</b><small>${n(c.key) ? `${n(c.key)} yer · ` : ''}${CAT_SUB[c.key] || ''}</small></button>`;
     return `<section class="cat-grid-wrap" aria-label="İşletme türü"><p class="cat-q">Ne arıyorsun?</p>
@@ -868,14 +879,14 @@
     if (b.done) return doneHtml(s, b.done);
     if (!s.accepting) return `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>${esc(s.name)}</h1><p class="card hot">${W.Shop} şu an online randevu almıyor. ${W.ShopAcc} arayabilirsin.</p>`;
     const bookable = staff.filter((st) => services.some((v) => v.staff_id === st.id));
-    let h = `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>${b.resched ? 'Yeni saat seç' : 'Randevu al'}</h1>${b.resched ? `<p class="card resched-note">Randevunu taşıyorsun. Eski saatin (${esc(relDay(dateOf(b.resched.at)))}, ${esc(hm(b.resched.at))}) yeni saati onaylayana kadar senin.</p>` : ''}
+    let h = `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>${b.resched ? 'Yeni saat seç' : W.order ? 'Sipariş ver' : 'Randevu al'}</h1>${W.order && !b.resched ? '<p class="mut">Ürünü seç, teslim gününü ve saatini seç; sonra kime gideceğini yaz.</p>' : ''}${b.resched ? `<p class="card resched-note">Randevunu taşıyorsun. Eski saatin (${esc(relDay(dateOf(b.resched.at)))}, ${esc(hm(b.resched.at))}) yeni saati onaylayana kadar senin.</p>` : ''}
       <h2 id="h-staff">Kimden almak istersin?</h2><div class="picks" role="group" aria-labelledby="h-staff">${bookable.map((st) =>
         `<button class="card pick" aria-pressed="${b.staff === st.id}" data-act="pick-staff" data-v="${st.id}">${avatar(st)}<b>${esc(st.name)}</b><span class="mut">${esc(st.title)}</span></button>`).join('')}</div>`;
     if (!bookable.length) return `${h}<p class="card">Bu ${W.shop} henüz hizmet eklemedi.</p>`;
     if (b.staff) {
       const sv = services.filter((v) => v.staff_id === b.staff);
       const pk = picked(services);
-      h += `<h2 id="h-svc">Hizmetler</h2><p class="hint" id="svc-hint">Birden fazla seçebilirsin (örneğin ${W.svcEx}).</p>
+      h += `<h2 id="h-svc">${W.order ? 'Ürünler' : 'Hizmetler'}</h2><p class="hint" id="svc-hint">Birden fazla seçebilirsin (örneğin ${W.svcEx}).</p>
         <div class="chips" role="group" aria-labelledby="h-svc" aria-describedby="svc-hint">${sv.map((v) =>
         `<button class="chip" aria-pressed="${b.svcs.includes(v.id)}" data-act="pick-svc" data-v="${v.id}">${b.svcs.includes(v.id) ? '<span aria-hidden="true">✓ </span>' : ''}${esc(v.name)}<small>${TLf(v)}, ${v.duration} dk</small></button>`).join('')}</div>
         ${pk.list.length > 1 ? `<p class="card sum" role="status"><b>${esc(pk.name)}</b><br>Toplam ${pk.mins} dk, ${pk.list.some((v) => v.price_from) ? `${TL(pk.price)}'den başlayan` : TL(pk.price)}</p>` : ''}${pk.list.some((v) => v.price_from) ? `<p class="hint">Seçtiğin hizmetlerden en az birinin fiyatı saç uzunluğuna ya da bölgeye göre değişir. Kesin fiyatı ${W.shop} söyler.</p>` : ''}`;
@@ -887,7 +898,7 @@
         const closed = !(s.hours && Array.isArray(s.hours[String(dowOf(d))]));
         return `<button class="chip" aria-pressed="${b.day === i}" data-act="pick-day" data-v="${i}" ${closed ? 'disabled' : ''} aria-label="${esc(longDay(d))}${closed ? ', kapalı' : ''}">${esc(i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : dLabel(d, { weekday: 'short' }))}<small>${closed ? 'Kapalı' : esc(dLabel(d, { day: 'numeric', month: 'short' }))}</small></button>`;
       }).join('')}</div>`;
-      h += '<h2 id="h-slot">Saat</h2>';
+      h += `<h2 id="h-slot">${W.order ? 'Teslim saati' : 'Saat'}</h2>`;
       if (b.slots == null) h += loading('Boş saatler yükleniyor…');
       else if (!b.slots.length) h += `<p class="card">${esc(relDay(days[b.day]))} için boş saat kalmadı. Başka bir gün seç ya da bekleme listesine katıl.</p>${waitlistForm()}`;
       else {
@@ -912,7 +923,7 @@
     const pk = picked(services);
     const me = store.get('rv_me', { name: '', phone: '' });
     return `<section class="card hold" aria-labelledby="h-hold">
-      <h2 id="h-hold" tabindex="-1" style="margin-top:0">Saat senin için tutuluyor</h2>
+      <h2 id="h-hold" tabindex="-1" style="margin-top:0">${catOf(s.category).order ? 'Teslim saati' : 'Saat'} senin için tutuluyor</h2>
       <p class="timer" role="timer" aria-live="off">Kalan süre: <span id="hold-left">5:00</span></p>
       <div class="bar" aria-hidden="true"><i id="hold-bar"></i></div>
       <p><b>${esc(relDay(dateOf(b.hold.at)))}, ${esc(hm(b.hold.at))}</b></p>
@@ -928,9 +939,10 @@
         <input id="c-phone" name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="05xx xxx xx xx" value="${esc(me.phone ? fmtPhone(me.phone) : '')}">
         <label for="c-note">${['berber', 'kuafor'].includes(s.category) ? 'Nasıl bir kesim istiyorsun?' : 'Eklemek istediğin bir not var mı?'} (isteğe bağlı)</label>
         <textarea id="c-note" name="note" maxlength="200" rows="2" placeholder="${catOf(s.category).reqPh}">${esc((store.get('rv_notes', {}) || {})[b.slug] || '')}</textarea>
+        ${catOf(s.category).order ? deliveryHtml() : ''}
         <label class="chk"><input type="checkbox" name="remember" checked>Bilgilerimi bu telefonda hatırla</label>
-        <p class="hint">Adın, telefonun ve isteğin sadece bu randevu için işletmeyle paylaşılır. <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a> · <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">Kullanım koşulları</a></p>
-        <button class="btn">Randevuyu onayla</button>
+        <p class="hint">Adın, telefonun ve isteğin sadece bu ${catOf(s.category).order ? 'sipariş' : 'randevu'} için işletmeyle paylaşılır. <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a> · <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">Kullanım koşulları</a></p>
+        <button class="btn">${catOf(s.category).order ? 'Siparişi onayla' : 'Randevuyu onayla'}</button>
         <button type="button" class="btn sec" data-act="release" data-v="">Vazgeç, başka saat seç</button>
       </form></section>`}`;
   }
@@ -1119,6 +1131,7 @@
       <p class="hint"><b>Gizli link:</b> müşteri adları ve telefonları içerir, sadece kendi takvimine ekle. Yanlış kişiye gittiyse "Linki yenile"; eski link hemen çalışmaz olur.</p></section>`;
   }
   function doneHtml(s, d) {
+    if (catOf(s.category).order) return orderDoneHtml(s, d);
     return `<h1>Randevun alındı</h1>
     <section class="card"><p class="total">${esc(relDay(dateOf(d.at)))}, ${esc(hm(d.at))}</p>
       <p><b>${esc(s.name)}</b></p><p>${esc(d.staff)}, ${esc(d.svc)} (${d.mins} dk)</p>
@@ -1687,6 +1700,7 @@
     return `<li class="appt" id="appt-${a.id}" tabindex="-1"><div class="row"><span class="time">${esc(hm(a.starts_at))}–${esc(hm(a.ends_at))}</span><span class="badge st-${a.status}">${STATUS[a.status]}</span></div>
       <p><b>${esc(a.customer_name)}</b> <span class="mut">(${src}${a.series_id ? ', tekrarlayan' : ''})</span></p>
       <p class="mut">${esc(a.service_name)}, ${esc(staffName(a.staff_id))}, ${TL(a.price)}${a.surge ? ' (yoğun gün farkı dahil)' : ''}${a.customer_phone ? `, ${esc(fmtPhone(a.customer_phone))}` : ''}</p>
+      ${a.delivery ? deliveryOwnerHtml(a.delivery) : ''}
       ${a.customer_note ? `<p class="wish"><b>İsteği:</b> ${esc(a.customer_note)}</p>` : ''}
       ${loyal}${pkHtml}
       <div class="acts">
@@ -2023,6 +2037,12 @@
   // Türe göre sık sunulan hizmetler: işletme sadece fiyat yazar, boş bıraktığı hizmet görünmez.
   // [ad, süre (dk), "'den başlayan" fiyat mı, grup]
   const CATALOGS = {
+    cicek: [
+      ['Tek kırmızı gül', 15, 0, 'Gül'], ["5'li gül buketi", 30, 0, 'Gül'], ["11'li gül buketi", 30, 0, 'Gül'], ["21'li gül buketi", 30, 0, 'Gül'], ['50 gül demeti', 45, 0, 'Gül'],
+      ['Kutuda güller', 30, 0, 'Kutuda ve aranjman'], ['Aranjman (vazoda)', 45, 1, 'Kutuda ve aranjman'],
+      ['Papatya buketi', 30, 0, 'Buket'], ['Ayçiçeği buketi', 30, 0, 'Buket'], ['Lale buketi', 30, 0, 'Buket'], ['Lilyum buketi', 30, 0, 'Buket'], ['Gerbera buketi', 30, 0, 'Buket'], ['Karışık mevsim buketi', 30, 0, 'Buket'],
+      ['Orkide (saksıda, çift dal)', 15, 0, 'Saksı'], ['Sukulent / kaktüs', 15, 0, 'Saksı'], ['Çiçek + çikolata', 30, 0, 'Hediye'],
+    ],
     berber: [
       ['Saç', 30, 0, 'Saç ve sakal'], ['Sakal', 20, 0, 'Saç ve sakal'], ['Saç + sakal', 45, 0, 'Saç ve sakal'], ['Çocuk tıraşı (12 yaş altı)', 25, 0, 'Saç ve sakal'],
       ['Yıkama + fön', 15, 0, 'Saç ve sakal'], ['Damat tıraşı', 90, 0, 'Saç ve sakal'],
@@ -2397,6 +2417,8 @@
       return bookHtml(r);
     },
     async mine() { await loadMine(); return mineHtml(); },
+    async flowers() { await loadFlowers(); return flowersHtml(); },
+    async days(r) { await Promise.all([loadDays(), loadFlowers().catch(() => {})]); return daysHtml(r); },
     async queue(r) { await loadQueue(r); return siraHtml(); },
     async barber(r, force) {
       if (r.tab === 'sifre') return api.session ? passwordHtml() : authHtml();
@@ -2422,6 +2444,8 @@
     shop: (r) => shopHtml(r),
     book: (r) => bookHtml(r),
     mine: () => mineHtml(),
+    flowers: () => flowersHtml(),
+    days: (r) => daysHtml(r),
     queue: () => siraHtml(),
     barber: (r) => {
       if (r.tab === 'sifre') return passwordHtml();
@@ -2520,6 +2544,226 @@
       await api.patch('shops', `id=eq.${shopId}`, { photos: [path, ...cur].slice(0, 8) });
     }
     return path;
+  }
+  // ===== Çiçekçi: teslimat, hızlı çiçek seçici, önemli günler =====
+  const REL = { anne: 'Annem', baba: 'Babam', sevgili: 'Sevgilim', es: 'Eşim', arkadas: 'Arkadaşım', ogretmen: 'Öğretmenim', kardes: 'Kardeşim', diger: 'Diğer' };
+  const RELTO = { anne: 'Anneme', baba: 'Babama', sevgili: 'Sevgilime', es: 'Eşime', arkadas: 'Arkadaşıma', ogretmen: 'Öğretmenime', kardes: 'Kardeşime', gecmis: 'Geçmiş olsun' };
+  const OCC = { dogum: 'Doğum günü', evlilik: 'Evlilik yıl dönümü', tanisma: 'Tanışma yıl dönümü', anneler: 'Anneler Günü', babalar: 'Babalar Günü',
+    sevgililer: 'Sevgililer Günü', kadinlar: 'Kadınlar Günü', ogretmenler: 'Öğretmenler Günü', diger: 'Diğer özel gün' };
+  const FIXED_OCC = ['anneler', 'babalar', 'sevgililer', 'kadinlar', 'ogretmenler'];
+  // Çiçek türleri: ürün adından tanınır
+  const FLW = {
+    gul: { t: 'Gül', re: /gül/i }, orkide: { t: 'Orkide', re: /orkide/i }, papatya: { t: 'Papatya', re: /papatya/i }, aycicegi: { t: 'Ayçiçeği', re: /ayçiçe/i },
+    lale: { t: 'Lale', re: /lale/i }, lilyum: { t: 'Lilyum', re: /lilyum/i }, gerbera: { t: 'Gerbera', re: /gerbera/i }, karisik: { t: 'Karışık', re: /karışık|mevsim|aranjman/i },
+    sukulent: { t: 'Sukulent', re: /sukulent|kaktüs/i }, kutu: { t: 'Kutuda', re: /kutu/i }, cikolata: { t: 'Çikolatalı', re: /çikolata/i },
+  };
+  const FSTYLE = {
+    buket: { t: 'Buket', re: /buket|demet/i }, tek: { t: 'Tek dal', re: /^tek /i },
+    saksi: { t: 'Saksıda (uzun ömürlü)', re: /saksı|orkide|sukulent|kaktüs/i }, kutu: { t: 'Kutuda / aranjman', re: /kutu|aranjman|vazo/i },
+  };
+  const FBUDGET = { 500: '500 ₺\'ye kadar', 1000: '500–1.000 ₺', 2000: '1.000–2.000 ₺', 0: 'Fark etmez' };
+  // Kime ne gider: sıralı tercih + kısa öneri
+  const FADVICE = {
+    anne: [['orkide', 'lilyum', 'karisik', 'gul', 'papatya', 'gerbera'], 'Annelere en çok orkide (aylarca yaşar), pembe güller ve lilyum gider. Zarif ve uzun ömürlü olsun.'],
+    sevgili: [['gul', 'kutu', 'cikolata', 'lale'], 'Klasik olan kırmızı gül. Yeni ilişkide tek gül ya da 5\'li, uzun ilişkide 11 ya da 21\'li buket; büyük jest için kutuda güller.'],
+    es: [['gul', 'kutu', 'lilyum', 'orkide', 'cikolata'], 'Yıl dönümünde kırmızı gül ya da kutuda güller. Evlendiğiniz yıl kadar gül de güzel bir jesttir.'],
+    arkadas: [['aycicegi', 'gerbera', 'papatya', 'karisik', 'lale'], 'Arkadaşa neşeli renkler: ayçiçeği, gerbera ya da papatya. Kırmızı gül yanlış anlaşılabilir.'],
+    ogretmen: [['orkide', 'sukulent', 'papatya', 'karisik'], 'Öğretmene saksı çiçeği iyi gider: orkide ya da sukulent uzun yaşar, abartılı durmaz.'],
+    baba: [['sukulent', 'orkide', 'aycicegi', 'karisik'], 'Babaya saksı bitkisi ya da ayçiçeği. Bakımı kolay olanı seç.'],
+    kardes: [['aycicegi', 'gerbera', 'karisik', 'lale', 'papatya'], 'Kardeşe renkli ve neşeli bir buket: ayçiçeği, gerbera, lale.'],
+    gecmis: [['papatya', 'gerbera', 'karisik', 'orkide'], 'Geçmiş olsun için açık renkli, kokusu hafif çiçekler: papatya, gerbera. Hastanelerde saksı çiçeği kabul edilmeyebilir.'],
+  };
+  const OCC_BOOST = { sevgililer: ['gul', 'kutu'], evlilik: ['gul', 'kutu'], tanisma: ['gul', 'lale'], anneler: ['orkide', 'gul', 'lilyum'], dogum: ['karisik', 'aycicegi', 'gerbera'], ogretmenler: ['orkide', 'sukulent'], kadinlar: ['lale', 'karisik', 'gul'], babalar: ['sukulent'] };
+  const CARD_TPL = {
+    anne: ['İyi ki varsın anneciğim ❤', 'Her şey için teşekkürler anne', 'Anneler Günün kutlu olsun'], baba: ['İyi ki varsın babacığım', 'Babalar Günün kutlu olsun'],
+    sevgili: ['Seni seviyorum ❤', 'İyi ki hayatımdasın', 'Sevgililer Günümüz kutlu olsun'], es: ['Nice mutlu yıllara ❤', 'İyi ki seninleyim', 'Seni seviyorum'],
+    arkadas: ['İyi ki doğdun!', 'Nice güzel yaşlara', 'Aklımdasın'], ogretmen: ['Emekleriniz için teşekkürler', 'Öğretmenler Gününüz kutlu olsun'],
+    kardes: ['İyi ki doğdun kardeşim!', 'Seni çok seviyorum'], gecmis: ['Geçmiş olsun, çabuk iyileş', 'Acil şifalar dilerim'],
+  };
+  const flowerTypes = (name) => Object.keys(FLW).filter((k) => FLW[k].re.test(name));
+  const kmTo = (x) => { const me = S.loc && S.loc.c; if (!me || x.lat == null) return null; const dx = (x.lng - me[1]) * 85, dy = (x.lat - me[0]) * 111; return Math.sqrt(dx * dx + dy * dy); };
+  function flowerPicks(f, limit = 12) {
+    const all = S.flowers || [];
+    const adv = FADVICE[f.who] || [['gul', 'karisik', 'orkide', 'papatya', 'aycicegi'], ''];
+    const fav = [...(f.fav ? [f.fav] : []), ...adv[0]];
+    const boost = OCC_BOOST[f.occ] || [];
+    const max = Number(f.budget) || 0;
+    const min = max === 1000 ? 500 : max === 2000 ? 1000 : 0;
+    return all.filter((x) => (!f.style || FSTYLE[f.style].re.test(x.name)) && (!max || (x.price <= max && x.price >= min)) && (!f.shop || x.slug === f.shop))
+      .map((x) => {
+        const ty = flowerTypes(x.name);
+        let sc = 0;
+        ty.forEach((t) => { const i = fav.indexOf(t); if (i >= 0) sc += 40 - i * 5; if (boost.includes(t)) sc += 8; });
+        if (f.color && new RegExp(f.color.slice(0, 4), 'i').test(`${x.name} ${x.description || ''}`)) sc += 8;
+        if (x.photo) sc += 3;
+        const km = kmTo(x); if (km != null) sc -= Math.min(10, km);
+        if (f.prefShop && x.slug === f.prefShop) sc += 15;
+        return { ...x, sc, km };
+      }).sort((a, b) => b.sc - a.sc || a.price - b.price).slice(0, limit);
+  }
+  async function loadFlowers() {
+    if (S.flowers && Date.now() - (S.flowersAt || 0) < 5 * 60e3) return;
+    S.flowers = await api.rpc('flower_catalog').catch((e) => { if (e.code === 'SETUP_MISSING') return []; throw e; });
+    S.flowersAt = Date.now();
+  }
+  function flowerCard(x, f) {
+    const img = x.photo ? api.photoUrl(x.photo) : '';
+    return `<li class="card fl-card">${img ? `<img src="${esc(img)}" alt="${esc(x.name)}" loading="lazy">` : '<div class="fl-noimg" aria-hidden="true">💐</div>'}
+      <div class="fl-tx"><b>${esc(x.name)}</b><span class="fl-pr">${TLf(x)}</span>
+      <small class="mut">${esc(x.shop)} · ${esc(x.district || '')}${x.km != null ? ` · ${x.km < 1 ? '1 km\'den yakın' : `${Math.round(x.km)} km`}` : ''}</small>
+      ${x.description ? `<small class="desc">${esc(x.description)}</small>` : ''}
+      <button class="btn" data-act="ff-order" data-v="${esc(x.slug)}|${x.staff_id}|${x.id}" data-who="${esc(f.who || '')}" data-occ="${esc(f.occ || '')}" data-day="${esc(f.day || '')}">Bunu gönder</button></div></li>`;
+  }
+  function chipRow(k, opts, cur, label) {
+    return `<div class="ff-row"><p class="ff-q">${label}</p><div class="chips" role="group" aria-label="${esc(label)}">${Object.entries(opts).map(([v, t]) =>
+      `<button class="chip" aria-pressed="${String(cur || '') === String(v)}" data-act="ff" data-k="${k}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div></div>`;
+  }
+  function flowersHtml() {
+    const f = S.ff || (S.ff = {});
+    const adv = FADVICE[f.who];
+    const list = flowerPicks(f);
+    const none = !(S.flowers || []).length;
+    return `<a class="back" href="#/">‹ Keşfet</a><h1>Çiçek gönder</h1>
+      <p class="mut">Dört soruya dokun, sana uygun çiçekleri yakındaki çiçekçilerden getirelim.</p>
+      <section class="card ff">
+        ${chipRow('who', RELTO, f.who, '1. Kime?')}
+        ${chipRow('occ', { dogum: 'Doğum günü', evlilik: 'Yıl dönümü', sevgililer: 'Sevgililer Günü', anneler: 'Anneler Günü', ogretmenler: 'Öğretmenler Günü', diger: 'Sebepsiz' }, f.occ, '2. Ne için?')}
+        ${chipRow('style', Object.fromEntries(Object.entries(FSTYLE).map(([k, v]) => [k, v.t])), f.style, '3. Nasıl olsun?')}
+        ${chipRow('budget', FBUDGET, f.budget == null ? '' : f.budget, '4. Bütçe?')}
+      </section>
+      ${adv ? `<p class="card fl-tip"><b>💡 Önerimiz:</b> ${esc(adv[1])}</p>` : ''}
+      ${none ? '<p class="card empty">Yakında çiçekçi yok. Tanıdığın bir çiçekçi varsa uygulamaya eklemesini öner.</p>'
+        : list.length ? `<h2>${f.who ? 'Sana uygun olanlar' : 'Popüler çiçekler'}</h2><ul class="plain fl-grid">${list.map((x) => flowerCard(x, f)).join('')}</ul>`
+          : '<p class="card empty">Bu seçimlere uyan ürün yok. Bütçeyi ya da tarzı değiştir.</p>'}
+      <p class="mut"><a href="#/gunler">🎁 Önemli günlerini ekle</a>: zamanı gelince hatırlatalım, çiçeğini hazırlayalım.</p>`;
+  }
+  // Sipariş formu: teslimat bölümü
+  function deliveryHtml() {
+    const pf = S.orderPrefill || {};
+    const last = store.get('rv_last_dl', {}) || {};
+    const mode = pf.address ? 'teslim' : (last.mode || 'teslim');
+    const tpl = CARD_TPL[pf.who] || ['İyi ki varsın ❤', 'Nice mutlu yıllara', 'Geçmiş olsun', 'Tebrikler!'];
+    return `<fieldset class="dl"><legend>Teslimat</legend>
+      <label class="chk"><input type="radio" name="mode" value="teslim" ${mode === 'teslim' ? 'checked' : ''} data-act="dl-mode" data-v="teslim"> Adrese gönderilsin</label>
+      <label class="chk"><input type="radio" name="mode" value="magaza" ${mode === 'magaza' ? 'checked' : ''} data-act="dl-mode" data-v="magaza"> Dükkandan kendim alacağım</label>
+      <div id="dl-addr" ${mode === 'magaza' ? 'hidden' : ''}>
+        <label for="dl-name">Alıcının adı</label><input id="dl-name" name="to_name" maxlength="60" value="${esc(pf.to_name || '')}" autocomplete="off">
+        <label for="dl-phone">Alıcının telefonu (isteğe bağlı, kurye ulaşamazsa arar)</label><input id="dl-phone" name="to_phone" type="tel" inputmode="tel" maxlength="20" value="${esc(pf.to_phone || '')}" autocomplete="off">
+        <label for="dl-adr">Teslim adresi</label><textarea id="dl-adr" name="address" rows="2" maxlength="200" placeholder="Mahalle, cadde/sokak, no, daire">${esc(pf.address || '')}</textarea>
+      </div>
+      <label for="dl-card">Kart notu (isteğe bağlı)</label><textarea id="dl-card" name="card" rows="2" maxlength="200">${esc(pf.card || '')}</textarea>
+      <div class="chips sm-chips" role="group" aria-label="Hazır kart notları">${tpl.map((t) => `<button type="button" class="chip" data-act="card-tpl" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <input type="hidden" name="occasion" value="${esc(pf.occ || '')}">
+    </fieldset>`;
+  }
+  function deliveryFrom(d) {
+    const mode = d.mode === 'magaza' ? 'magaza' : 'teslim';
+    const o = { mode, card: String(d.card || '').trim().slice(0, 200), occasion: d.occasion || '' };
+    if (mode === 'teslim') {
+      o.to_name = String(d.to_name || '').trim().slice(0, 60);
+      o.address = String(d.address || '').trim().slice(0, 200);
+      o.to_phone = String(d.to_phone || '').replace(/[^\d+ ]/g, '').slice(0, 20);
+      if (o.to_name.length < 2 || o.address.length < 8) throw new AppError('DELIVERY_INVALID');
+    }
+    return o;
+  }
+  const deliveryText = (dl) => (dl.mode === 'magaza' ? 'Dükkandan alacak' : `Teslim: ${dl.to_name}${dl.to_phone ? ` (${dl.to_phone})` : ''}, ${dl.address}`) + (dl.card ? ` · Kart: "${dl.card}"` : '');
+  function deliveryOwnerHtml(dl) {
+    if (dl.mode === 'magaza') return `<p class="wish"><b>🛍 Dükkandan alacak</b>${dl.card ? `<br>Kart: “${esc(dl.card)}”` : ''}</p>`;
+    return `<p class="wish"><b>🚚 Teslim:</b> ${esc(dl.to_name || '')}${dl.to_phone ? `, <a href="tel:${esc(dl.to_phone.replace(/\s/g, ''))}">${esc(dl.to_phone)}</a>` : ''}<br>${esc(dl.address || '')}
+      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${dl.address || ''} Ankara`)}" target="_blank" rel="noopener">Haritada aç</a>
+      ${dl.card ? `<br>Kart: “${esc(dl.card)}”` : ''}${dl.occasion && OCC[dl.occasion] ? `<br><span class="mut">${esc(OCC[dl.occasion])}</span>` : ''}</p>`;
+  }
+  function orderDoneHtml(s, d) {
+    const dl = d.dl || {};
+    return `<h1>Siparişin alındı 💐</h1>
+    <section class="card"><p class="total">${esc(relDay(dateOf(d.at)))}, ${esc(hm(d.at))}</p>
+      <p><b>${esc(s.name)}</b></p><p>${esc(d.svc)}</p>
+      <p>${dl.mode === 'magaza' ? 'Bu saatte dükkandan alabilirsin.' : `Teslim: <b>${esc(dl.to_name || '')}</b>, ${esc(dl.address || '')}`}</p>
+      ${dl.card ? `<p class="mut">Kart notu: “${esc(dl.card)}”</p>` : ''}
+      <p>Ödenecek: <b>${TL(d.price)}</b> <span class="mut">(teslimat ücreti ve ödeme şeklini çiçekçi seni arayıp söyler)</span></p>
+      <p class="mut">Değiştirmen ya da iptal etmen gerekirse <a href="#/randevularim">Randevularım</a> sayfasından yapabilirsin.</p>
+      <a class="btn" href="#/gunler">🎁 Önemli günlerimi ekle</a>
+      <a class="btn sec" href="#/randevularim">Siparişlerim</a></section>`;
+  }
+  // Önemli günlerim
+  const device = () => {
+    let d = store.get('rv_device', '');
+    if (!d) { d = (crypto.randomUUID && crypto.randomUUID()) || 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)); store.set('rv_device', d); }
+    return d;
+  };
+  async function loadDays() {
+    S.days = await api.rpc('sd_list', { p_device: device() }).catch((e) => { if (e.code === 'SETUP_MISSING') return []; throw e; });
+  }
+  const daysLeft = (d) => Math.round((new Date(`${d}T12:00:00Z`) - new Date(`${today()}T12:00:00Z`)) / 864e5);
+  function dayTitle(x) {
+    if (FIXED_OCC.includes(x.occasion)) return `${OCC[x.occasion]} · ${x.person}`;
+    if (x.occasion === 'evlilik' || x.occasion === 'tanisma') return `${x.person} · ${OCC[x.occasion]}`;
+    return `${x.person} · ${OCC[x.occasion]}`;
+  }
+  function dayCard(x, open) {
+    const n = x.next ? daysLeft(x.next) : null;
+    const yrs = x.since_year && x.next ? Number(x.next.slice(0, 4)) - x.since_year : null;
+    const f = { who: x.relation === 'diger' ? '' : x.relation, occ: x.occasion, fav: (x.prefs || {}).fav, budget: (x.prefs || {}).budget || 0, prefShop: (x.prefs || {}).shop, day: x.id, color: (x.prefs || {}).color };
+    const picks = open ? flowerPicks(f, 3) : [];
+    return `<li class="card day ${open ? 'open' : ''}" id="day-${x.id}">
+      <div class="day-date"><b>${x.next ? esc(dLabel(x.next, { day: 'numeric' })) : '?'}</b><small>${x.next ? esc(dLabel(x.next, { month: 'short' })) : ''}</small></div>
+      <div class="day-tx"><b>${esc(dayTitle(x))}</b>
+        <small class="${n != null && n <= 7 ? 'hot' : 'mut'}">${n == null ? '' : n === 0 ? 'Bugün!' : n === 1 ? 'Yarın' : `${n} gün kaldı`}${yrs && yrs > 0 ? ` · ${x.occasion === 'dogum' ? `${yrs} yaşına giriyor` : `${yrs}. yıl`}` : ''}</small>
+        <small class="mut">${x.mode === 'siparis' ? '💐 Hazır çiçek önerisi' : '🔔 Hatırlatma'}: ${x.remind_days ? `${x.remind_days} gün önce` : 'o gün'}</small>
+        ${open ? `<p class="fl-tip">${esc((FADVICE[f.who] || [0, 'Sevdiğin çiçeği seç, adres ve kart notu hazır gelsin.'])[1])}</p>
+          ${picks.length ? `<ul class="plain fl-grid mini">${picks.map((p) => flowerCard(p, f)).join('')}</ul>` : '<p class="mut">Yakında uygun çiçekçi yok.</p>'}` : ''}
+        <div class="acts"><button class="sm pri" data-act="day-flowers" data-v="${x.id}">💐 Çiçek seç</button><button class="sm" data-act="day-edit" data-v="${x.id}">Düzenle</button><button class="sm" data-act="day-del" data-v="${x.id}" data-two="1">Sil</button></div>
+      </div></li>`;
+  }
+  function dayFormHtml(x) {
+    const p = x.prefs || {};
+    const fixed = FIXED_OCC.includes(x.occasion);
+    const shops = [...new Map((S.flowers || []).map((f) => [f.slug, f.shop])).entries()];
+    const dateVal = x.md ? `${x.since_year || '2000'}-${x.md}` : '';
+    return `<form data-form="day" class="card day-form" novalidate><h2 style="margin-top:0">${x.id ? 'Günü düzenle' : 'Yeni gün ekle'}</h2>
+      <input type="hidden" name="id" value="${esc(x.id || '')}">
+      <label for="d-rel">Kim?</label><select id="d-rel" name="relation">${Object.entries(REL).map(([k, t]) => `<option value="${k}" ${x.relation === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <label for="d-person">Nasıl görünsün?</label><input id="d-person" name="person" required maxlength="40" value="${esc(x.person || '')}" placeholder="Örn. Annem, Ayşe">
+      <label for="d-occ">Hangi gün?</label><select id="d-occ" name="occasion" data-act="day-occ">${Object.entries(OCC).map(([k, t]) => `<option value="${k}" ${x.occasion === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <div id="d-date-box" ${fixed ? 'hidden' : ''}><label for="d-date">Tarih</label><input id="d-date" name="date" type="date" value="${esc(dateVal)}">
+        <p class="hint">Yıl biliyorsan doğru yaz: "kaçıncı yaş / kaçıncı yıl" diye hatırlatırız. Bilmiyorsan herhangi bir yıl seç.</p></div>
+      ${fixed ? '<p class="hint" id="d-fixed">Bu günün tarihini her yıl biz hesaplarız.</p>' : ''}
+      <label for="d-rem">Ne zaman hatırlatalım?</label><select id="d-rem" name="remind_days">${[[0, 'O gün sabah'], [1, '1 gün önce'], [2, '2 gün önce'], [3, '3 gün önce'], [7, '1 hafta önce']].map(([v, t]) => `<option value="${v}" ${Number(x.remind_days == null ? 2 : x.remind_days) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <fieldset class="day-mode"><legend>Ne yapalım?</legend>
+        <label class="chk"><input type="radio" name="mode" value="hatirlat" ${x.mode !== 'siparis' ? 'checked' : ''}> Sadece hatırlat</label>
+        <label class="chk"><input type="radio" name="mode" value="siparis" ${x.mode === 'siparis' ? 'checked' : ''}> Hatırlat ve çiçeği hazırla: sevdiği çiçek, adres ve kart notu hazır gelsin, tek dokunuşla gönder</label>
+        <p class="hint">Ödeme şu an uygulamada olmadığı için sipariş son adımda senin onayınla gider; çiçekçi ödemeyi seninle konuşur.</p></fieldset>
+      <details class="svc-edit" open><summary>Tercihler (önerileri iyileştirir)</summary>
+        <label for="d-fav">Sevdiği çiçek</label><select id="d-fav" name="fav"><option value="">Bilmiyorum, siz önerin</option>${Object.entries(FLW).filter(([k]) => !['kutu', 'cikolata', 'karisik'].includes(k)).map(([k, v]) => `<option value="${k}" ${p.fav === k ? 'selected' : ''}>${v.t}</option>`).join('')}</select>
+        <label for="d-color">Sevdiği renk</label><select id="d-color" name="color"><option value="">Fark etmez</option>${['Kırmızı', 'Pembe', 'Beyaz', 'Sarı', 'Mor', 'Turuncu'].map((c) => `<option ${p.color === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+        <label for="d-bud">Bütçe</label><select id="d-bud" name="budget">${Object.entries(FBUDGET).map(([k, t]) => `<option value="${k}" ${String(p.budget || 0) === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        ${shops.length ? `<label for="d-shop">Sevdiğin çiçekçi</label><select id="d-shop" name="shop"><option value="">Yakındaki en uygun</option>${shops.map(([sl, nm]) => `<option value="${esc(sl)}" ${p.shop === sl ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</select>` : ''}
+        <label for="d-to">Teslim adresi (siparişte otomatik dolar)</label><textarea id="d-to" name="address" rows="2" maxlength="200">${esc(p.address || '')}</textarea>
+        <label for="d-tophone">Alıcının telefonu</label><input id="d-tophone" name="to_phone" type="tel" inputmode="tel" maxlength="20" value="${esc(p.to_phone || '')}">
+        <label for="d-card">Kart notu</label><input id="d-card" name="card" maxlength="200" value="${esc(p.card || '')}" placeholder="Örn. İyi ki varsın anneciğim ❤">
+      </details>
+      <button class="btn">Kaydet</button><button type="button" class="btn sec" data-act="day-cancel" data-v="">Vazgeç</button></form>`;
+  }
+  const DAY_QUICK = [['anne', 'dogum', 'Annem', 'Annemin doğum günü'], ['anne', 'anneler', 'Annem', 'Anneler Günü'], ['sevgili', 'sevgililer', 'Sevgilim', 'Sevgililer Günü'],
+    ['es', 'evlilik', 'Eşim', 'Evlilik yıl dönümü'], ['sevgili', 'dogum', 'Sevgilim', 'Sevgilimin doğum günü'], ['es', 'dogum', 'Eşim', 'Eşimin doğum günü'], ['ogretmen', 'ogretmenler', 'Öğretmenim', 'Öğretmenler Günü']];
+  function daysHtml(r) {
+    const list = S.days || [];
+    const pushOn = store.get('rv_remind', false) && 'Notification' in window && Notification.permission === 'granted';
+    const open = r && r.id;
+    return `<h1>Önemli günlerim</h1>
+      <p class="mut">Sevdiklerinin özel günlerini ekle. Zamanı gelince hatırlatalım, sevdiği çiçeği yakınındaki çiçekçiden hazırlayalım.</p>
+      ${S.dayEdit ? dayFormHtml(S.dayEdit) : `<div class="chips day-quick" role="group" aria-label="Hızlı ekle">${DAY_QUICK.map(([rel, occ, who, t]) =>
+        `<button class="chip" data-act="day-new" data-v="${rel}|${occ}|${who}">+ ${esc(t)}</button>`).join('')}
+        <button class="chip" data-act="day-new" data-v="diger|diger|">+ Başka bir gün</button></div>`}
+      ${list.length && !pushOn ? `<section class="card remind"><p><b>Bildirimleri aç</b>, yoksa hatırlatamayız.</p><button class="btn" data-act="days-push" data-v="">Bildirimleri aç</button></section>` : ''}
+      ${list.length ? `<ul class="plain days">${list.map((x) => dayCard(x, open === x.id)).join('')}</ul>`
+        : S.dayEdit ? '' : '<p class="card empty">Henüz gün eklemedin. Yukarıdan bir tane seç, 20 saniye sürer.</p>'}
+      <p class="mut"><a href="#/cicek">💐 Şimdi çiçek göndermek istiyorum</a></p>`;
+  }
+  function dayPrefill(x) {
+    const p = x.prefs || {};
+    return { who: x.relation, occ: x.occasion, to_name: x.person.replace(/^(Annem|Babam|Sevgilim|Eşim|Arkadaşım|Öğretmenim|Kardeşim)$/i, ''), address: p.address || '', to_phone: p.to_phone || '', card: p.card || (CARD_TPL[x.relation] || [''])[0] };
   }
   function twoStep(btn) {
     if (btn.dataset.armed === '1') { clearTimeout(twoStep.t); btn.dataset.armed = ''; return true; }
@@ -2640,6 +2884,50 @@
     'cat-open': () => { S.catOpen = true; redraw(); },
     quick: (btn) => { const t = btn.dataset.v.toLocaleLowerCase('tr'); S.search = S.search.trim().toLocaleLowerCase('tr') === t ? '' : t; redraw(); },
     // Kayıtta tür seçilince formu silmeden kelimeleri değiştir
+    ff: (btn) => {
+      const f = S.ff || (S.ff = {});
+      const k = btn.dataset.k, v = btn.dataset.v;
+      f[k] = String(f[k] == null ? '' : f[k]) === v ? (k === 'budget' ? 0 : '') : (k === 'budget' ? Number(v) : v);
+      paint(flowersHtml());
+    },
+    'ff-order': (btn) => {
+      const [slug, staffId, svcId] = btn.dataset.v.split('|');
+      const day = btn.dataset.day && (S.days || []).find((x) => x.id === btn.dataset.day);
+      S.orderPrefill = day ? dayPrefill(day) : { who: btn.dataset.who, occ: btn.dataset.occ, card: (CARD_TPL[btn.dataset.who] || [''])[0] };
+      track('cicek_secildi');
+      resetBooking(slug);
+      Object.assign(S.bk, { staff: staffId, svcs: [svcId] });
+      go(`#/b/${slug}/randevu`);
+    },
+    'dl-mode': (el) => { const box = $('#dl-addr'); if (box) box.hidden = el.dataset.v === 'magaza'; },
+    'card-tpl': (btn) => { const t = $('#dl-card'); if (t) { t.value = btn.dataset.v; t.focus(); } },
+    'day-new': (btn) => {
+      const [relation, occasion, person] = btn.dataset.v.split('|');
+      S.dayEdit = { relation, occasion, person, remind_days: 2, mode: 'hatirlat', prefs: {} };
+      paint(daysHtml(S.route)); window.scrollTo(0, 0);
+      const i = $(occasion === 'diger' ? '#d-person' : FIXED_OCC.includes(occasion) ? '#d-rem' : '#d-date'); if (i) i.focus();
+    },
+    'day-edit': (btn) => { S.dayEdit = { ...(S.days || []).find((x) => x.id === btn.dataset.v) }; paint(daysHtml(S.route)); window.scrollTo(0, 0); },
+    'day-cancel': () => { S.dayEdit = null; paint(daysHtml(S.route)); },
+    'day-occ': (el) => {
+      const fixed = FIXED_OCC.includes(el.value);
+      const box = $('#d-date-box'); if (box) box.hidden = fixed;
+    },
+    'day-del': (btn) => { if (!twoStep(btn)) return; busy(btn, async () => { await api.rpc('sd_delete', { p_device: device(), p_id: btn.dataset.v }); await loadDays(); paint(daysHtml(S.route)); toast('Silindi.'); }); },
+    'day-flowers': (btn) => {
+      const x = (S.days || []).find((d) => d.id === btn.dataset.v);
+      if (!x) return;
+      const p = x.prefs || {};
+      S.ff = { who: x.relation === 'diger' ? '' : x.relation, occ: x.occasion, budget: Number(p.budget) || 0, fav: p.fav, prefShop: p.shop, color: p.color, day: x.id };
+      go('#/cicek');
+    },
+    'days-push': (btn) => busy(btn, async () => {
+      await custSubscribe([device(), ...tokens().map((x) => x.token).slice(0, 15)]);
+      store.set('rv_remind', true);
+      track('gun_bildirim_acildi');
+      paint(daysHtml(S.route));
+      toast('Bildirimler açık. Zamanı gelince haber vereceğiz.');
+    }),
     'sw-go': (el) => {
       const f = el.form; const to = Number(el.dataset.v); const box = el.closest('.sw-step'); const cur = Number(box.dataset.i);
       if (to > cur) {
@@ -3021,8 +3309,17 @@
       const { shop, staff, services } = S.shops[b.slug];
       const note = String(d.note || '').trim().slice(0, 200);
       const args = { p_hold: b.hold.id, p_name: d.name.trim(), p_phone: phone };
-      const res = await api.rpc('confirm_booking_note', { ...args, p_note: note })
-        .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('confirm_booking', args); throw e; });
+      let res;
+      if (catOf(shop.category).order) {
+        const dl = deliveryFrom(d);
+        store.set('rv_last_dl', { mode: dl.mode });
+        res = await api.rpc('confirm_order', { ...args, p_note: note, p_delivery: dl })
+          .catch((e) => { if (e.code !== 'SETUP_MISSING') throw e; return api.rpc('confirm_booking_note', { ...args, p_note: `${deliveryText(dl)}${note ? ` · ${note}` : ''}`.slice(0, 200) }); });
+        b.dl = dl; S.orderPrefill = null;
+      } else {
+        res = await api.rpc('confirm_booking_note', { ...args, p_note: note })
+          .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('confirm_booking', args); throw e; });
+      }
       const notes = store.get('rv_notes', {}) || {};
       if (note) notes[b.slug] = note; else delete notes[b.slug];
       store.set('rv_notes', notes);
@@ -3031,7 +3328,7 @@
       custAutoAdd(res.token);
       const st = staff.find((x) => x.id === b.staff);
       const pk = picked(services);
-      b.done = { at: res.starts_at, price: res.price, surge: res.surge, staff: st ? st.name : '', svc: pk.name, mins: pk.mins || 30 };
+      b.done = { at: res.starts_at, price: res.price, surge: res.surge, staff: st ? st.name : '', svc: pk.name, mins: pk.mins || 30, dl: b.dl || null }; b.dl = null;
       b.hold = null; b.slot = null; b.slots = null;
       S.disc = null;
       clearInterval(tickHold.t);
@@ -3121,6 +3418,25 @@
       await api.setPassword(d.password);
       toast('Şifren güncellendi.');
       go('#/berber');
+    },
+    async day(d) {
+      const occ = d.occasion;
+      let md = null, since = null;
+      if (!FIXED_OCC.includes(occ)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) throw new AppError('DAY_DATE_MISSING');
+        md = d.date.slice(5); since = Number(d.date.slice(0, 4));
+        if (since === 2000 || since > Number(today().slice(0, 4))) since = null;
+      }
+      const person = String(d.person || '').trim() || REL[d.relation];
+      const data = { person, relation: d.relation, occasion: occ, md, since_year: since, remind_days: Number(d.remind_days) || 0, mode: d.mode === 'siparis' ? 'siparis' : 'hatirlat',
+        prefs: { fav: d.fav || '', color: d.color || '', budget: Number(d.budget) || 0, shop: d.shop || '', address: String(d.address || '').trim().slice(0, 200), to_phone: String(d.to_phone || '').trim().slice(0, 20), card: String(d.card || '').trim().slice(0, 200) } };
+      await api.rpc('sd_save', { p_device: device(), p_id: d.id || null, p_data: data });
+      S.dayEdit = null;
+      await loadDays();
+      custAutoAdd(device());
+      track('gun_eklendi');
+      paint(daysHtml(S.route)); window.scrollTo(0, 0);
+      toast(d.id ? 'Güncellendi.' : 'Eklendi. Zamanı gelince hatırlatacağız.');
     },
     async onboard(d, form) { if (wizNext(form)) return; saveDraft(form); await createShop(draftFrom(d)); },
     async claim(d) {
@@ -3449,6 +3765,7 @@
   });
   document.addEventListener('change', (ev) => {
     const t = ev.target;
+    if (t.dataset && t.dataset.act === 'day-occ') { ACTS['day-occ'](t); return; }
     if (t.id === 'price-f') { S.filt = { ...(S.filt || {}), price: t.value }; store.set('rv_filt', S.filt); redraw(); after(S.route); return; }
     if (t.id === 'loc') { S.loc = { name: t.value, c: PLACES[t.value] || (S.loc && S.loc.c) }; store.set('rv_loc', S.loc); redraw(); }
     else if (t.id === 'vphoto' && t.files && t.files[0]) {

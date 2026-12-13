@@ -26,7 +26,7 @@ const ok = (c, msg) => { if (!c) throw new Error('BAŞARISIZ: ' + msg); console.
   await p.goto(`${BASE}/isletme/#/berber`);
   await p.click('[data-act="auth-tab"][data-v="signup"]');
   await p.waitForSelector('form[data-form="signup"] .sw-bar');
-  ok((await p.$$('.cat-opt')).length === 10, '10 işletme türü seçilebiliyor');
+  ok((await p.$$('.cat-opt')).length === 11, '11 işletme türü seçilebiliyor');
   ok((await p.$$('.sw-bar li')).length === 4, 'kayıt 4 adım');
 
   // Pilates seç: kelimeler değişmeli

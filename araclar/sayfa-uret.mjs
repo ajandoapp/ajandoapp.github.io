@@ -26,6 +26,7 @@ const CATS = {
   pet: ['Veteriner ve pet kuaför', 'Veterinerler ve pet kuaförler', 'veteriner', 'VeterinaryCare'],
   oto: ['Oto yıkama ve bakım', 'Oto yıkama ve bakım', 'oto yıkama', 'AutoWash'],
   ders: ['Özel ders ve kurs', 'Özel ders ve kurslar', 'kurs', 'EducationalOrganization'],
+  cicek: ['Çiçekçi', 'Çiçekçiler', 'çiçekçi', 'Florist'],
 };
 const catOf = (c) => CATS[c] || CATS.berber;
 const DAYS = [['1', 'Pazartesi', 'Monday'], ['2', 'Salı', 'Tuesday'], ['3', 'Çarşamba', 'Wednesday'], ['4', 'Perşembe', 'Thursday'],

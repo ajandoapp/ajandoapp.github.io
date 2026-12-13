@@ -134,6 +134,16 @@ SHOPS = [
      [('Elif', 'Piyano öğretmeni'), ('Okan', 'Gitar öğretmeni'), ('Sevgi', 'Resim öğretmeni')],
      [('Piyano dersi', 900, 45, 0, [0]), ('Gitar dersi', 850, 45, 0, [1]), ('Resim dersi', 800, 60, 0, [2]), ('Deneme dersi', 0, 40, 0)],
      [('Çocuk resim atölyesi', 6, '11:00', 90, 10, 400, 2), ('Gitar başlangıç grubu', 5, '18:30', 60, 6, 450, 1)]),
+    ('demo-lale-cicekcilik', 'Lale Çiçekçilik', 'cicek', 'Kızılay', 'Sakarya Cd. girişi', H_LONG,
+     [('Elif', 'Florist'), ('Murat', 'Kurye')],
+     [('Tek kırmızı gül', 150, 15, 0, [0]), ("5'li gül buketi", 600, 30, 0, [0]), ("11'li gül buketi", 900, 30, 0, [0]), ("21'li gül buketi", 1450, 30, 0, [0]),
+      ('50 gül demeti', 2950, 45, 0, [0]), ('Kutuda güller', 1700, 30, 0, [0]), ('Papatya buketi', 750, 30, 0, [0]), ('Lilyum buketi', 900, 30, 0, [0]),
+      ('Karışık mevsim buketi', 850, 30, 0, [0]), ('Orkide (saksıda, çift dal)', 1250, 15, 0, [0]), ('Çiçek + çikolata', 1100, 30, 0, [0])], []),
+    ('demo-papatya-cicek-evi', 'Papatya Çiçek Evi', 'cicek', 'Bahçelievler', '7. Cadde, köşe başı', H_LONG,
+     [('Selin', 'Florist'), ('Can', 'Kurye')],
+     [("5'li gül buketi", 570, 30, 0, [0]), ("11'li gül buketi", 850, 30, 0, [0]), ('Ayçiçeği buketi', 800, 30, 0, [0]), ('Lale buketi', 950, 30, 0, [0]),
+      ('Gerbera buketi', 550, 30, 0, [0]), ('Papatya buketi', 700, 30, 0, [0]), ('Aranjman (vazoda)', 1300, 45, 1, [0]), ('Orkide (saksıda, çift dal)', 1150, 15, 0, [0]),
+      ('Sukulent / kaktüs', 450, 15, 0, [0]), ('Kutuda güller', 1600, 30, 0, [0])], []),
 ]
 
 def q(s):

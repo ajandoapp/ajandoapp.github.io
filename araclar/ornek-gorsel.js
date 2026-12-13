@@ -19,9 +19,10 @@ const PAL = {
   dovme: [['#1E1E24', '#111114', '#E63946', '#2B2B33', '#3A3A40'], ['#2D2A32', '#1C1A20', '#F4D35E', '#38343E', '#46424C']],
   pet: [['#F4A261', '#D9843F', '#2A9D8F', '#FFF5EA', '#D9C2A7'], ['#E9C46A', '#CBA548', '#264653', '#FFF9EB', '#CDB894']],
   oto: [['#264653', '#1A333D', '#2A9D8F', '#DDE5E8', '#8D99A1'], ['#1D3557', '#13253E', '#E63946', '#E1E8EF', '#8A96A3']],
+  cicek: [['#C2185B', '#8E1145', '#F8BBD0', '#FFF4F7', '#D7CCC8'], ['#2E7D32', '#1B5E20', '#FFD54F', '#F3F8F1', '#CFC6B8']],
   ders: [['#457B9D', '#335E79', '#F1FAEE', '#F4F1EA', '#B9A184'], ['#6D597A', '#52425C', '#EAAC8B', '#F6EFF3', '#B59F8E']],
 };
-const ICON = { berber: '✂', kuafor: '✿', guzellik: '❀', spa: '❦', pilates: '◎', saglik: '✚', dovme: '✒', pet: '❤', oto: '◆', ders: '✎' };
+const ICON = { cicek: '✿', berber: '✂', kuafor: '✿', guzellik: '❀', spa: '❦', pilates: '◎', saglik: '✚', dovme: '✒', pet: '❤', oto: '◆', ders: '✎' };
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const badge = `<g transform="translate(784,24)"><rect width="152" height="44" rx="22" fill="#000" fill-opacity=".62"/><text x="76" y="29" text-anchor="middle" font-size="19" font-weight="800" fill="#fff" letter-spacing="2">ÖRNEK</text></g>`;
@@ -177,6 +178,15 @@ function scene(s, p) {
         <circle cx="130" cy="210" r="46" fill="#222"/><circle cx="130" cy="210" r="20" fill="#aaa"/><circle cx="470" cy="210" r="46" fill="#222"/><circle cx="470" cy="210" r="20" fill="#aaa"/></g>
         ${Array.from({ length: 26 }, (_, i) => `<circle cx="${210 + (i * 97) % 560}" cy="${360 + (i * 53) % 120}" r="${10 + (i % 4) * 5}" fill="#fff" opacity=".85"/>`).join('')}
         <path d="M880 200 q-40 120 -120 200" stroke="#333" stroke-width="8" fill="none"/><rect x="740" y="390" width="40" height="20" rx="4" fill="#E63946"/>`;
+    case 'cicek': {
+      const bucket = (x, y, c) => `<rect x="${x}" y="${y}" width="70" height="70" rx="6" fill="#B0BEC5"/>${[0, 1, 2, 3, 4].map((i) => `<line x1="${x + 10 + i * 12}" y1="${y}" x2="${x + 6 + i * 14}" y2="${y - 60}" stroke="#2E7D32" stroke-width="4"/><circle cx="${x + 6 + i * 14}" cy="${y - 66}" r="14" fill="${c}"/>`).join('')}`;
+      const cols = ['#E53935', '#F06292', '#FFCA28', '#FFFFFF', '#AB47BC', '#FF7043'];
+      return `<rect x="100" y="300" width="760" height="14" fill="#8B6B4E"/>${cols.map((c, i) => bucket(120 + i * 120, 230, c)).join('')}
+        <rect x="100" y="420" width="760" height="14" fill="#8B6B4E"/>${cols.slice().reverse().map((c, i) => bucket(120 + i * 120, 350, c)).join('')}
+        <rect x="560" y="500" width="320" height="120" rx="8" fill="${c}"/><rect x="560" y="490" width="320" height="16" fill="${cd}"/>
+        <g transform="translate(640,470)"><path d="M0 0 L30 -60 L60 0Z" fill="#E9D8C3"/>${[0, 1, 2].map((i) => `<circle cx="${14 + i * 16}" cy="-64" r="13" fill="#C8102E"/>`).join('')}</g>
+        <g transform="translate(200,520)"><rect width="60" height="90" rx="8" fill="${acc}"/><path d="M30 0 q-30 -60 -10 -110 M30 0 q20 -70 40 -100" stroke="#2E7D32" stroke-width="6" fill="none"/></g>`;
+    }
     case 'ders': {
       const music = /müzik|nota/i.test(s.name);
       const board = `<rect x="200" y="180" width="560" height="220" rx="6" fill="${music ? '#fff' : '#2F4F4F'}" stroke="#8B6B4E" stroke-width="10"/>` +

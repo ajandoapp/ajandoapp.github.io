@@ -1,5 +1,6 @@
 # ornekler.py'deki listeden kısa (JSON'lu) kurulum/demo-ekle.txt üretir. Kullanım: python3 araclar/ornekler_sql.py (araclar klasöründe)
 import json, sys, importlib.util, random
+ONLY = sys.argv[1] if len(sys.argv) > 1 else ''
 sys.argv=['x']
 src=open('ornekler.py').read().replace('\nmain()\n','\n')
 ns={'__file__':'ornekler.py'}; exec(src, ns)
@@ -7,6 +8,7 @@ SH=ns['SHOPS']; random.seed(7); P=ns['PLACES']
 HK={}
 out=[]
 for i,(slug,name,cat,dist,addr,hours,staff,svcs,classes) in enumerate(SH,1):
+    if ONLY and cat != ONLY: random.uniform(0,1); random.uniform(0,1); continue
     lat,lng=P[dist]; lat+=random.uniform(-0.006,0.006); lng+=random.uniform(-0.006,0.006)
     hk=json.dumps(hours,separators=(',',':')); HK.setdefault(hk,len(HK))
     sv=[[s[0],s[1],s[2],s[3]]+([list(s[4])] if len(s)>4 else []) for s in svcs]
@@ -16,8 +18,8 @@ data=json.dumps({'h':H,'s':out},ensure_ascii=False,separators=(',',':')).replace
 sql=f"""do $$
 declare j jsonb := '{data}'::jsonb; x jsonb; sv jsonb; c jsonb; w jsonb; uid uuid; sid uuid; stids uuid[]; k int; d date; t timestamptz; bid uuid; ser uuid;
 begin
-delete from public.shops where slug like 'demo-%';
-delete from auth.users where email like 'demo%@arasta.invalid' or email like 'ornek%@ajando.invalid';
+{"" if ONLY else '''delete from public.shops where slug like 'demo-%';
+delete from auth.users where email like 'demo%@arasta.invalid' or email like 'ornek%@ajando.invalid';'''}
 for x in select * from jsonb_array_elements(j->'s') loop
   uid := ('de000000-0000-4000-8000-' || lpad(x->>0, 12, '0'))::uuid;
   insert into auth.users (id, instance_id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)
@@ -55,7 +57,8 @@ for x in select * from jsonb_array_elements(j->'s') loop
 end loop;
 end $$;
 update public.shops set is_active = true, reviewed_at = now(), accepting = true where slug like 'demo-%';
+update public.services sv set photo = '/demo/cicek/' || m.k || '.jpg' from (values ('Tek kırmızı gül', 'gul-tek'), ('5''li gül buketi', 'gul-5'), ('11''li gül buketi', 'gul-11'), ('21''li gül buketi', 'gul-21'), ('50 gül demeti', 'gul-50'), ('Kutuda güller', 'kutu-gul'), ('Aranjman (vazoda)', 'aranjman'), ('Papatya buketi', 'papatya'), ('Ayçiçeği buketi', 'aycicegi'), ('Lale buketi', 'lale'), ('Lilyum buketi', 'lilyum'), ('Gerbera buketi', 'gerbera'), ('Karışık mevsim buketi', 'karisik'), ('Orkide (saksıda, çift dal)', 'orkide'), ('Sukulent / kaktüs', 'sukulent'), ('Çiçek + çikolata', 'cikolata')) m(n, k), public.shops s where s.id = sv.shop_id and s.slug like 'demo-%' and s.category = 'cicek' and sv.name = m.n;
 select 'Örnek işletmeler hazır: ' || count(*) || ' işletme yayında' as sonuc from public.shops where slug like 'demo-%' and is_active;
 """
-open('../kurulum/demo-ekle.txt','w').write("-- Örnek işletmeler (Aralık 2026 Ankara fiyatlarıyla). Gerçek değildir; uygulamada 'Örnek işletme' diye işaretlenir.\n"+sql)
+open('/tmp/demo-cicek.sql' if ONLY else '../kurulum/demo-ekle.txt','w').write("-- Örnek işletmeler (Aralık 2026 Ankara fiyatlarıyla). Gerçek değildir; uygulamada 'Örnek işletme' diye işaretlenir.\n"+sql)
 print(len(sql.encode()))
