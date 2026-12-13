@@ -57,6 +57,10 @@ for x in select * from jsonb_array_elements(j->'s') loop
 end loop;
 end $$;
 update public.shops set is_active = true, reviewed_at = now(), accepting = true where slug like 'demo-%';
+update public.shops set mobile = true, travel_kmh = 30, service_areas = array['Ümitköy', 'Çayyolu', 'Etimesgut', 'Eryaman', 'Batıkent', 'Bahçelievler', 'Emek', 'Çankaya'],
+  work_photos = array['/demo/is/once-sonra-dis.jpg', '/demo/is/once-sonra-koltuk.jpg', '/demo/is/once-sonra-motor.jpg', '/demo/is/is-basinda.jpg'] where slug = 'demo-kopuk-mobil';
+update public.shops set mobile = true, travel_kmh = 30, service_areas = array['Keçiören', 'Pursaklar', 'Yenimahalle', 'Ulus', 'Kızılay', 'Mamak'],
+  work_photos = array['/demo/is/once-sonra-dis.jpg', '/demo/is/once-sonra-koltuk.jpg'] where slug = 'demo-su-damlasi-mobil';
 update public.services sv set photo = '/demo/cicek/' || m.k || '.jpg' from (values ('Tek kırmızı gül', 'gul-tek'), ('5''li gül buketi', 'gul-5'), ('11''li gül buketi', 'gul-11'), ('21''li gül buketi', 'gul-21'), ('50 gül demeti', 'gul-50'), ('Kutuda güller', 'kutu-gul'), ('Aranjman (vazoda)', 'aranjman'), ('Papatya buketi', 'papatya'), ('Ayçiçeği buketi', 'aycicegi'), ('Lale buketi', 'lale'), ('Lilyum buketi', 'lilyum'), ('Gerbera buketi', 'gerbera'), ('Karışık mevsim buketi', 'karisik'), ('Orkide (saksıda, çift dal)', 'orkide'), ('Sukulent / kaktüs', 'sukulent'), ('Çiçek + çikolata', 'cikolata')) m(n, k), public.shops s where s.id = sv.shop_id and s.slug like 'demo-%' and s.category = 'cicek' and sv.name = m.n;
 select 'Örnek işletmeler hazır: ' || count(*) || ' işletme yayında' as sonuc from public.shops where slug like 'demo-%' and is_active;
 """

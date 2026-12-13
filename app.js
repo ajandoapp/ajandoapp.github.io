@@ -211,6 +211,7 @@
     NOT_ADMIN: 'Bu ekran sadece yönetici içindir.',
     SETUP_MISSING: 'Kurulum eksik: veritabanının yeni parçası çalıştırılmamış. ajandoapp.github.io/kurulum sayfasında "Hepsini kopyala" ile çalıştır.',
     OWNER_NAME_INVALID: 'Adını ve soyadını yaz.',
+    AREA_MISSING: 'Adrese gidiyorsan en az bir bölge seç.',
     DELIVERY_INVALID: 'Teslimat için alıcının adını ve açık adresini yaz.',
     DAY_DATE_MISSING: 'Bu gün için tarihi seç.',
     DAY_LIMIT: 'En fazla 30 gün ekleyebilirsin.',
@@ -234,7 +235,7 @@
   const KNOWN = ['SLOT_TAKEN', 'HOLD_EXPIRED', 'NAME_INVALID', 'PHONE_INVALID', 'TOO_MANY', 'CANNOT_CANCEL', 'REVIEW_NOT_ALLOWED',
     'ALREADY_REVIEWED', 'REVIEW_INVALID', 'RATING_INVALID', 'DAY_INVALID', 'SHOP_NOT_FOUND', 'STAFF_NOT_IN_SHOP', 'SERVICE_NOT_FOR_STAFF',
     'NOT_AUTHENTICATED', 'NOT_ADMIN', 'NOSHOW_BLOCKED', 'INVITE_INVALID', 'OWNS_SHOP', 'NOT_ALLOWED',
-    'CLASS_FULL', 'ALREADY_BOOKED', 'CLASS_STARTED', 'CLASS_NOT_FOUND', 'CLASS_INVALID', 'CASH_INVALID', 'DELIVERY_INVALID', 'DAY_DATE_MISSING', 'DAY_LIMIT', 'DAY_NOT_FOUND', 'CHECK_INVALID'];
+    'CLASS_FULL', 'ALREADY_BOOKED', 'CLASS_STARTED', 'CLASS_NOT_FOUND', 'CLASS_INVALID', 'CASH_INVALID', 'DELIVERY_INVALID', 'AREA_MISSING', 'ADDRESS_INVALID', 'DAY_DATE_MISSING', 'DAY_LIMIT', 'DAY_NOT_FOUND', 'CHECK_INVALID'];
   function codeOf(data, status) {
     const d = data && typeof data === 'object' ? data : {};
     const text = [d.message, d.msg, d.error_description, d.error, d.error_code, typeof data === 'string' ? data : ''].filter(Boolean).join(' ');
@@ -600,7 +601,8 @@
   // ===================================================================
   async function loadDiscover(force) {
     if (!S.disc || force || Date.now() - S.discAt > 60000) {
-      S.disc = await api.rpc('discover_v4')
+      S.disc = await api.rpc('discover_v5')
+        .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('discover_v4'); throw e; })
         .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('discover_v3'); throw e; })
         .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('discover_v2'); throw e; })
         .catch((e) => { if (e.code === 'SETUP_MISSING') return api.rpc('discover'); throw e; });
@@ -613,7 +615,11 @@
     const f = favs();
     const me = S.loc && S.loc.c;
     const term = S.search.trim().toLocaleLowerCase('tr');
-    let list = (S.disc || []).map((x) => ({ ...x, km: me && x.lat != null && x.lng != null ? km(me, [x.lat, x.lng]) : null, fav: f.includes(x.id) }));
+    let list = (S.disc || []).map((x) => {
+      const d = me && x.lat != null && x.lng != null ? km(me, [x.lat, x.lng]) : null;
+      const inArea = !!(x.mobile && S.loc && (x.service_areas || []).includes(S.loc.name));
+      return { ...x, km: x.mobile && inArea ? 0 : d, inArea, fav: f.includes(x.id) };
+    });
     if (term) list = list.filter((x) => `${x.name} ${x.district} ${x.address} ${x.svc || ''}`.toLocaleLowerCase('tr').includes(term));
     const C = S.cat || '';
     const hasCat = (S.disc || []).some((x) => 'category' in x);
@@ -626,6 +632,7 @@
     if (F.today) list = list.filter((x) => x.next_free && dateOf(x.next_free) === today());
     if (F.deal) list = list.filter((x) => x.off_peak);
     if (F.cls) list = list.filter((x) => x.has_classes);
+    if (F.mob) list = list.filter((x) => x.mobile && (!S.loc || x.inArea));
     if (F.price === 'lt500') list = list.filter((x) => priceOf(x) != null && priceOf(x) < 500);
     if (F.price === 'mid') list = list.filter((x) => priceOf(x) != null && priceOf(x) >= 500 && priceOf(x) <= 800);
     if (F.price === 'gt800') list = list.filter((x) => priceOf(x) != null && priceOf(x) > 800);
@@ -655,6 +662,7 @@
       ${rich ? `<button class="chip" aria-pressed="${!!F.open}" data-act="filt" data-v="open">Şu an açık</button>` : ''}
       <button class="chip" aria-pressed="${!!F.today}" data-act="filt" data-v="today">Bugün boş saati var</button>
       ${rich ? `<button class="chip" aria-pressed="${!!F.deal}" data-act="filt" data-v="deal">İndirimli saat</button>` : ''}
+      ${(S.disc || []).some((x) => x.mobile) ? `<button class="chip" aria-pressed="${!!F.mob}" data-act="filt" data-v="mob">🚐 Adrese gelenler</button>` : ''}
       ${(S.disc || []).some((x) => x.has_classes) ? `<button class="chip" aria-pressed="${!!F.cls}" data-act="filt" data-v="cls">Grup dersi var</button>` : ''}
     </div>
     <div class="row" style="align-items:flex-end;gap:8px">
@@ -701,7 +709,8 @@
       ${!S.cat && x.category ? `<p class="cat-tag"><span aria-hidden="true">${catOf(x.category).icon} </span>${catOf(x.category).label}</p>` : ''}
       ${x.off_peak || x.has_classes || (x.hours && nowOpen(x.hours)) ? `<p class="tags">${x.hours && nowOpen(x.hours) ? '<span class="badge open">Şu an açık</span>' : ''}${x.off_peak ? '<span class="badge deal">İndirimli saat</span>' : ''}${x.has_classes ? '<span class="badge cls">Grup dersi</span>' : ''}</p>` : ''}
       ${x.min_price ? `<p class="mut">${TL(x.min_price)}'den başlayan fiyatlar</p>` : ''}
-      <p class="mut">${esc(x.district || x.address || '')}${x.km != null ? `, ${fmtKm(x.km)}` : ''}</p>
+      ${x.mobile ? `<p class="mob-line"><b>🚐 Adrese gelir</b> · ${S.loc && S.loc.name ? (x.inArea ? `<span class="okc">${esc(S.loc.name)} bölgesine geliyor</span>` : `<span class="mut">${esc(S.loc.name)} bölgesine gelmiyor</span>`) : `<span class="mut">${esc(areasText(x.service_areas))}</span>`}</p>`
+        : `<p class="mut">${esc(x.district || x.address || '')}${x.km != null ? `, ${fmtKm(x.km)}` : ''}</p>`}
       <p class="mut">${rating}</p><p>${free}</p></div><span class="go" aria-hidden="true">›</span></a>
       <div class="acts">
         <button class="sm fav-btn" aria-pressed="${x.fav}" data-act="fav" data-v="${esc(x.id)}" aria-label="${esc(x.name)} favorilere ${x.fav ? 'eklendi' : 'ekle'}">${x.fav ? '♥ Favori' : '♡ Favori'}</button>
@@ -716,7 +725,7 @@
     const c = S.shops[slug];
     if (c && !force && Date.now() - c.at < 60000) return c;
     // Sadakat sütunları 5. parçayla gelir; çalıştırılmamışsa dükkan sayfası yine açılsın
-    const rows = await getOr('shops', `slug=eq.${q(slug)}&select=${SHOP_COLS},loyalty_target,loyalty_reward,off_peak,break_start,break_end,category`, `slug=eq.${q(slug)}&select=${SHOP_COLS}`)
+    const rows = await getOr('shops', `slug=eq.${q(slug)}&select=${SHOP_COLS},loyalty_target,loyalty_reward,off_peak,break_start,break_end,category,mobile,service_areas,work_photos`, `slug=eq.${q(slug)}&select=${SHOP_COLS},loyalty_target,loyalty_reward,off_peak,break_start,break_end,category`)
       .catch((e) => { if (e.code === 'SETUP_MISSING') return api.get('shops', `slug=eq.${q(slug)}&select=${SHOP_COLS}`); throw e; });
     if (!rows || !rows.length) throw new AppError('SHOP_NOT_FOUND');
     const shop = rows[0];
@@ -808,11 +817,12 @@
     <h1>${esc(s.name)}</h1>
     ${isDemo(s) ? '<p class="demo-note" role="note"><b>Örnek işletme.</b> Uygulamanın nasıl çalıştığını göstermek için eklendi; gerçek bir yer değil. Fiyatlar Aralık 2026 Ankara ortalamalarından alındı. Burada aldığın randevu ya da ders kaydı kimseye ulaşmaz.</p>' : ''}
     <p class="cat-tag"><span aria-hidden="true">${W.icon} </span>${W.label}</p>
-    <p class="mut">${esc([s.address, s.district, s.city].filter(Boolean).join(', '))}</p>
+    ${s.mobile ? `<p class="card mob-card"><b>🚐 Adrese geliyor.</b> Aracın nerede ise oraya gelir; randevu alırken konumunu soracağız.<br><span class="mut">Hizmet bölgeleri: ${esc((s.service_areas || []).join(', ') || 'belirtilmedi')}</span></p>`
+      : `<p class="mut">${esc([s.address, s.district, s.city].filter(Boolean).join(', '))}</p>`}
     <p>${avg ? `<span class="stars">★ ${avg}</span> (${reviews.length} yorum)` : '<span class="mut">Henüz yorum yok</span>'}</p>
     <div class="acts">
       <button class="sm fav-btn" aria-pressed="${fav}" data-act="fav" data-v="${esc(s.id)}">${fav ? '♥ Favorilerinde' : '♡ Favorilere ekle'}</button>
-      <a class="sm" href="${esc(mapsLink(s))}" target="_blank" rel="noopener">Yol tarifi</a>
+      ${s.mobile ? '' : `<a class="sm" href="${esc(mapsLink(s))}" target="_blank" rel="noopener">Yol tarifi</a>`}
       ${s.phone ? `<a class="sm" href="tel:0${esc(s.phone)}">Ara: ${esc(fmtPhone(s.phone))}</a>` : ''}
       ${s.instagram ? `<a class="sm" href="${esc(igLink(s.instagram))}" target="_blank" rel="noopener">Instagram</a>` : ''}
     </div>
@@ -822,6 +832,7 @@
     ${menu ? `<h2>${W.Pros} ve fiyatlar</h2>${pricesAge(services)}${ok ? `<p class="hint">${W.ProDat} ya da bir hizmete dokun, randevuya geç. Sonra birden fazla hizmet de seçebilirsin.</p>` : ''}${services.some((v) => v.price_from) ? `<p class="hint">"'den" yazan fiyatlar saç uzunluğuna ya da bölgeye göre değişir; kesin fiyatı ${W.shop} söyler.</p>` : ''}${menu}` : ''}
     ${ok && menu ? `<a class="btn" href="#/b/${esc(s.slug)}/randevu">Randevu al</a>` : ''}
     ${classListHtml(s, classes || [], W)}
+    ${(s.work_photos || []).length ? `<h2>Yaptığı işler</h2><div class="pics work">${s.work_photos.map((p, i) => `<img src="${esc(api.photoUrl(p))}" alt="${esc(s.name)}: yaptığı iş ${i + 1}" loading="lazy">`).join('')}</div>` : ''}
     <h2>Yorumlar</h2><div class="card">${reviewsHtml(reviews, W)}</div>`;
   }
 
@@ -838,6 +849,13 @@
     const { shop } = S.shops[b.slug];
     const key = `${b.staff}|${b.svcs.join(',')}|${b.day}`;
     if (!b.staff || !b.svcs.length) { b.slots = null; return; }
+    const sh = S.shops[b.slug].shop;
+    if (sh.mobile) {
+      if (!b.loc) { b.slots = null; return; }
+      b.slots = await api.rpc('get_slots_mobile', { p_shop: shop.id, p_staff: b.staff, p_services: b.svcs, p_day: bkDays()[b.day], p_lat: b.loc.lat, p_lng: b.loc.lng });
+      b.slotsKey = `${key}|${b.loc.lat},${b.loc.lng}`;
+      return;
+    }
     b.slots = b.svcs.length === 1
       ? await api.rpc('get_slots', { p_shop: shop.id, p_staff: b.staff, p_service: b.svcs[0], p_day: bkDays()[b.day] })
       : await api.rpc('get_slots_multi', { p_shop: shop.id, p_staff: b.staff, p_services: b.svcs, p_day: bkDays()[b.day] });
@@ -894,11 +912,13 @@
     if (b.svcs.length) {
       const days = bkDays();
       const svc = { price: picked(services).price };
+      if (s.mobile) h += mobLocHtml(s);
       h += `<h2 id="h-day">Gün</h2><div class="chips days" role="group" aria-labelledby="h-day">${days.map((d, i) => {
         const closed = !(s.hours && Array.isArray(s.hours[String(dowOf(d))]));
         return `<button class="chip" aria-pressed="${b.day === i}" data-act="pick-day" data-v="${i}" ${closed ? 'disabled' : ''} aria-label="${esc(longDay(d))}${closed ? ', kapalı' : ''}">${esc(i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : dLabel(d, { weekday: 'short' }))}<small>${closed ? 'Kapalı' : esc(dLabel(d, { day: 'numeric', month: 'short' }))}</small></button>`;
       }).join('')}</div>`;
       h += `<h2 id="h-slot">${W.order ? 'Teslim saati' : 'Saat'}</h2>`;
+      if (s.mobile && !b.loc) h += '<p class="card">Önce aracının nerede olduğunu seç, yol süresine göre uygun saatleri gösterelim.</p>';
       if (b.slots == null) h += loading('Boş saatler yükleniyor…');
       else if (!b.slots.length) h += `<p class="card">${esc(relDay(days[b.day]))} için boş saat kalmadı. Başka bir gün seç ya da bekleme listesine katıl.</p>${waitlistForm()}`;
       else {
@@ -940,6 +960,7 @@
         <label for="c-note">${['berber', 'kuafor'].includes(s.category) ? 'Nasıl bir kesim istiyorsun?' : 'Eklemek istediğin bir not var mı?'} (isteğe bağlı)</label>
         <textarea id="c-note" name="note" maxlength="200" rows="2" placeholder="${catOf(s.category).reqPh}">${esc((store.get('rv_notes', {}) || {})[b.slug] || '')}</textarea>
         ${catOf(s.category).order ? deliveryHtml() : ''}
+        ${s.mobile ? `<label for="mob-adr">Aracın açık adresi (park yeri)</label><textarea id="mob-adr" name="job_address" rows="2" maxlength="200" required placeholder="Mahalle, sokak, no; örn. site otoparkı B blok önü">${esc((store.get('rv_mob_adr', '') || ''))}</textarea>` : ''}
         <label class="chk"><input type="checkbox" name="remember" checked>Bilgilerimi bu telefonda hatırla</label>
         <p class="hint">Adın, telefonun ve isteğin sadece bu ${catOf(s.category).order ? 'sipariş' : 'randevu'} için işletmeyle paylaşılır. <a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a> · <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">Kullanım koşulları</a></p>
         <button class="btn">${catOf(s.category).order ? 'Siparişi onayla' : 'Randevuyu onayla'}</button>
@@ -1135,10 +1156,11 @@
     return `<h1>Randevun alındı</h1>
     <section class="card"><p class="total">${esc(relDay(dateOf(d.at)))}, ${esc(hm(d.at))}</p>
       <p><b>${esc(s.name)}</b></p><p>${esc(d.staff)}, ${esc(d.svc)} (${d.mins} dk)</p>
+      ${d.dl && d.dl.mode === 'mobil' ? `<p>📍 Ekip bu adrese gelecek: <b>${esc(d.dl.address)}</b></p>` : ''}
       <p>Ödenecek: <b>${TL(d.price)}</b>${d.surge ? ' (yoğun gün farkı dahil)' : ''}</p>
       <p class="mut">Saatini değiştirmen ya da iptal etmen gerekirse <a href="#/randevularim">Randevularım</a> sayfasından yapabilirsin.</p>
       <a class="btn" href="${esc(gcal(`${s.name} randevusu`, d.at, d.mins, [s.address, s.district, s.city].filter(Boolean).join(', ')))}" target="_blank" rel="noopener">Takvimime ekle</a>
-      <a class="btn sec" href="${esc(mapsLink(s))}" target="_blank" rel="noopener">Yol tarifi</a>
+      ${s.mobile ? '' : `<a class="btn sec" href="${esc(mapsLink(s))}" target="_blank" rel="noopener">Yol tarifi</a>`}
       <a class="btn sec" href="#/randevularim">Randevularım</a>
       <button class="btn sec" data-act="new-bk" data-v="">Yeni randevu al</button>
     </section>${remindCard()}`;
@@ -1656,6 +1678,7 @@
     ${freed ? `<p class="card hot">İptal olan saat var ve bekleme listesinde ${waiting.length} kişi bekliyor. Aşağıdan WhatsApp ile haber ver.</p>` : ''}
     ${scheduleHtml()}
     <h2>${focusName ? `${esc(focusName)} randevuları` : 'Randevular'}</h2>
+    ${routeHtml(dayAppts)}
     <section class="card">${dayAppts.length ? `<ul class="plain">${dayAppts.map(apptHtml).join('')}</ul>` : '<p class="mut">Bu gün için randevu yok.</p>'}</section>
     ${!staffMode && m.day === today() && opts ? `<details class="card" id="add-box" ${m.addOpen ? 'open' : ''}><summary>Kapıdan gelen müşteriyi sıraya ekle</summary>
       <form data-form="add-appt" novalidate>
@@ -2095,6 +2118,8 @@
     oto: [
       ['Dış yıkama', 20, 0, 'Yıkama'], ['İç dış yıkama', 45, 0, 'Yıkama'], ['Detaylı iç temizlik', 120, 1, 'Yıkama'], ['Motor yıkama', 30, 0, 'Yıkama'], ['Koltuk yıkama', 120, 1, 'Yıkama'],
       ['Pasta cila', 180, 1, 'Bakım'], ['Seramik kaplama', 240, 1, 'Bakım'], ['Far temizliği', 45, 0, 'Bakım'], ['Yağ değişimi', 30, 1, 'Bakım'], ['Lastik değişimi', 30, 0, 'Bakım'],
+      ['Mobil iç dış yıkama (adrese)', 60, 0, 'Mobil (adrese)'], ['Mobil dış yıkama (susuz)', 40, 0, 'Mobil (adrese)'], ['Mobil detaylı iç temizlik', 150, 1, 'Mobil (adrese)'],
+      ['Mobil koltuk ve döşeme yıkama', 120, 1, 'Mobil (adrese)'], ['Mobil buharlı motor temizliği', 45, 0, 'Mobil (adrese)'], ['Mobil pasta cila', 180, 1, 'Mobil (adrese)'],
     ],
     ders: [
       ['Deneme dersi', 40, 0, 'Ders'], ['Birebir ders (60 dk)', 60, 0, 'Ders'], ['Birebir ders (90 dk)', 90, 0, 'Ders'], ['Online ders', 60, 0, 'Ders'], ['Grup dersi', 90, 0, 'Ders'],
@@ -2298,6 +2323,7 @@
       <p class="mut">En fazla 8 fotoğraf. ${Wm().photoTip}</p>
       <div class="pics">${(s.photos || []).map((p, i) => `<div class="pic-edit"><img src="${esc(api.photoUrl(p))}" alt="${Wm().Shop} fotoğrafı ${i + 1}" loading="lazy"><button class="sm" data-act="photo-del" data-v="${esc(p)}" data-two="1">Kaldır</button></div>`).join('')}</div>
       ${(s.photos || []).length < 8 ? '<label for="photo-in">Fotoğraf ekle</label><input id="photo-in" type="file" accept="image/jpeg,image/png,image/webp" multiple>' : ''}</section>
+    ${mobileSettingsHtml()}
     <datalist id="svc-names">${CATALOGS[Wm().key].map((c) => `<option value="${esc(c[0])}">`).join('')}</datalist>
 
     ${priceListHtml()}
@@ -2413,7 +2439,8 @@
       const bookable = staff.filter((st) => services.some((v) => v.staff_id === st.id));
       if (!S.bk.staff && bookable.length === 1) S.bk.staff = bookable[0].id;
       if (S.bk.staff && !S.bk.svcs.length) { const sv = services.filter((v) => v.staff_id === S.bk.staff); if (sv.length === 1) S.bk.svcs = [sv[0].id]; }
-      if (S.bk.svcs.length && !S.bk.done && (force || S.bk.slots == null || S.bk.slotsKey !== `${S.bk.staff}|${S.bk.svcs.join(',')}|${S.bk.day}`)) await loadSlotsAuto();
+      const mob = S.shops[r.slug].shop.mobile;
+      if (S.bk.svcs.length && !S.bk.done && (!mob || S.bk.loc) && (force || S.bk.slots == null || S.bk.slotsKey !== `${S.bk.staff}|${S.bk.svcs.join(',')}|${S.bk.day}`)) await loadSlotsAuto();
       return bookHtml(r);
     },
     async mine() { await loadMine(); return mineHtml(); },
@@ -2669,6 +2696,8 @@
   }
   const deliveryText = (dl) => (dl.mode === 'magaza' ? 'Dükkandan alacak' : `Teslim: ${dl.to_name}${dl.to_phone ? ` (${dl.to_phone})` : ''}, ${dl.address}`) + (dl.card ? ` · Kart: "${dl.card}"` : '');
   function deliveryOwnerHtml(dl) {
+    if (dl.mode === 'mobil') return `<p class="wish"><b>📍 Adres:</b> ${esc(dl.address || '')}${dl.district ? ` <span class="mut">(${esc(dl.district)})</span>` : ''}
+      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${dl.address || ''} ${dl.district || ''} Ankara`)}" target="_blank" rel="noopener">Haritada aç</a></p>`;
     if (dl.mode === 'magaza') return `<p class="wish"><b>🛍 Dükkandan alacak</b>${dl.card ? `<br>Kart: “${esc(dl.card)}”` : ''}</p>`;
     return `<p class="wish"><b>🚚 Teslim:</b> ${esc(dl.to_name || '')}${dl.to_phone ? `, <a href="tel:${esc(dl.to_phone.replace(/\s/g, ''))}">${esc(dl.to_phone)}</a>` : ''}<br>${esc(dl.address || '')}
       <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${dl.address || ''} Ankara`)}" target="_blank" rel="noopener">Haritada aç</a>
@@ -2764,6 +2793,63 @@
   function dayPrefill(x) {
     const p = x.prefs || {};
     return { who: x.relation, occ: x.occasion, to_name: x.person.replace(/^(Annem|Babam|Sevgilim|Eşim|Arkadaşım|Öğretmenim|Kardeşim)$/i, ''), address: p.address || '', to_phone: p.to_phone || '', card: p.card || (CARD_TPL[x.relation] || [''])[0] };
+  }
+  // ===== Adrese giden (mobil) işletmeler =====
+  const areasText = (a) => { const l = a || []; return l.length ? `Bölgeler: ${l.slice(0, 4).join(', ')}${l.length > 4 ? ` +${l.length - 4}` : ''}` : 'Bölge belirtilmemiş'; };
+  function mobLocHtml(s) {
+    const L = S.bk.loc;
+    const areas = s.service_areas || [];
+    const out = L && L.name && areas.length && !areas.includes(L.name);
+    const opts = Object.keys(PLACES).map((k) => `<option ${L && L.name === k ? 'selected' : ''} ${areas.length && !areas.includes(k) ? 'disabled' : ''}>${esc(k)}</option>`).join('');
+    return `<h2 id="h-loc">Aracın nerede?</h2>
+      <section class="card mob-loc" aria-labelledby="h-loc">
+        <button class="btn sec" data-act="mob-gps" data-v="">📍 Şu anki konumumu kullan</button>
+        <label for="mob-dist">ya da semt seç</label><select id="mob-dist"><option value="">Semt seç</option>${opts}</select>
+        ${L ? `<p class="${out ? 'hot' : 'okc'}">${out ? `${esc(s.name)} ${esc(L.name)} bölgesine gelmiyor. Gittiği yerler: ${esc(areas.join(', '))}.` : `✓ ${L.gps ? `Konumun alındı${L.name ? ` (${esc(L.name)} civarı)` : ''}` : `${esc(L.name)} seçildi`}. Saatler önceki ve sonraki işlerin yol süresine göre hesaplanıyor.`}</p>` : ''}
+        <p class="hint">Gelebildiği bölgeler: ${esc(areas.join(', ') || 'belirtilmemiş')}</p>
+      </section>`;
+  }
+  // En yakın semt (konumdan)
+  const nearestPlace = (lat, lng) => Object.entries(PLACES).map(([k, c]) => [k, (c[0] - lat) ** 2 + ((c[1] - lng) * 0.77) ** 2]).sort((a, b) => a[1] - b[1])[0];
+  function travelMinJs(a, b, kmh = 30) {
+    if (!a || !b || a[0] == null || b[0] == null) return null;
+    const k = km(a, b);
+    return Math.max(10, Math.ceil((k * 1.4 / kmh * 60 + 5) / 5) * 5);
+  }
+  // İşletme: günün rotası
+  function routeHtml(list) {
+    const jobs = list.filter((a) => a.job_lat != null && a.status !== 'cancelled').sort((a, b) => (a.starts_at < b.starts_at ? -1 : 1));
+    if (!jobs.length) return '';
+    const pts = jobs.map((a) => `${a.job_lat},${a.job_lng}`);
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${pts[pts.length - 1]}${pts.length > 1 ? `&waypoints=${encodeURIComponent(pts.slice(0, -1).join('|'))}` : ''}&travelmode=driving`;
+    const kmh = (S.my && S.my.shop && S.my.shop.travel_kmh) || 30;
+    const legs = jobs.slice(1).map((a, i) => {
+      const p = jobs[i];
+      const t = travelMinJs([p.job_lat, p.job_lng], [a.job_lat, a.job_lng], kmh);
+      const gap = Math.round((new Date(a.starts_at) - new Date(p.ends_at)) / 60000);
+      return `<li>${esc(hm(p.ends_at))} → ${esc(hm(a.starts_at))}: yol ~${t} dk, arada ${gap} dk${gap < t ? ' <span class="hot">(sıkışık)</span>' : ''}</li>`;
+    }).join('');
+    return `<section class="card route"><h3 style="margin-top:0">🚐 Bugünün rotası (${jobs.length} adres)</h3>
+      ${legs ? `<ul class="plain route-legs">${legs}</ul>` : ''}
+      <a class="btn sec" href="${esc(url)}" target="_blank" rel="noopener">Rotayı Google Haritalar'da aç</a></section>`;
+  }
+  function mobileSettingsHtml() {
+    const s = S.my.shop;
+    const areas = s.service_areas || [];
+    const wp = s.work_photos || [];
+    return `<section class="card" id="s-mobile"><h2 style="margin-top:0">Adrese hizmet (mobil)</h2>
+      <form data-form="mobile" novalidate>
+        <label class="chk"><input type="checkbox" name="mobile" ${s.mobile ? 'checked' : ''}> Müşterinin adresine gidiyoruz</label>
+        <p class="hint">Açarsan müşteri randevu alırken konumunu seçer. Saatler, önceki ve sonraki işin adresine olan yol süresi eklenerek hesaplanır; işlerin arasına yolculuk sığmayan saatler gösterilmez.</p>
+        <fieldset class="areas"><legend>Gittiğin bölgeler</legend>${Object.keys(PLACES).map((k) => `<label class="chk"><input type="checkbox" name="area" value="${esc(k)}" ${areas.includes(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</fieldset>
+        <label for="m-kmh">Trafikte ortalama hızın</label><select id="m-kmh" name="travel_kmh">${[[20, 'Yavaş (20 km/sa, yoğun trafik)'], [30, 'Normal (30 km/sa, Ankara içi önerilen)'], [40, 'Hızlı (40 km/sa)'], [50, 'Çok hızlı (50 km/sa, çevre yolu)']].map(([v, t]) => `<option value="${v}" ${(s.travel_kmh || 30) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <p class="hint">Örnek: Kızılay'dan Ümitköy'e yaklaşık ${travelMinJs(PLACES['Kızılay'], PLACES['Ümitköy'], s.travel_kmh || 30)} dk yol hesaplanır. Hizmet sürelerini "Personel ve hizmetler" bölümünden kendin ayarlarsın.</p>
+        <button class="btn">Kaydet</button></form>
+      <h3>Yaptığın işler</h3>
+      <p class="mut">Önce/sonra fotoğrafları, aracının fotoğrafı… Müşteriler sayfanda "Yaptığı işler" bölümünde görür. En fazla 24 fotoğraf.</p>
+      <div class="pics">${wp.map((p, i) => `<div class="pic-edit"><img src="${esc(api.photoUrl(p))}" alt="Yapılan iş ${i + 1}" loading="lazy"><button class="sm" data-act="work-del" data-v="${esc(p)}" data-two="1">Kaldır</button></div>`).join('')}</div>
+      ${wp.length < 24 ? '<label for="work-in" class="btn sec">📷 İş fotoğrafı ekle</label><input id="work-in" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple>' : ''}
+    </section>`;
   }
   function twoStep(btn) {
     if (btn.dataset.armed === '1') { clearTimeout(twoStep.t); btn.dataset.armed = ''; return true; }
@@ -2866,7 +2952,8 @@
       if (b.hold) releaseHold();
       const { shop } = S.shops[b.slug];
       try {
-        const h = b.svcs.length === 1
+        const h = shop.mobile ? await api.rpc('create_hold_mobile', { p_shop: shop.id, p_staff: b.staff, p_services: b.svcs, p_starts_at: btn.dataset.v, p_lat: b.loc.lat, p_lng: b.loc.lng })
+          : b.svcs.length === 1
           ? await api.rpc('create_hold', { p_shop: shop.id, p_staff: b.staff, p_service: b.svcs[0], p_starts_at: btn.dataset.v })
           : await api.rpc('create_hold_multi', { p_shop: shop.id, p_staff: b.staff, p_services: b.svcs, p_starts_at: btn.dataset.v });
         b.slot = btn.dataset.v;
@@ -2884,6 +2971,31 @@
     'cat-open': () => { S.catOpen = true; redraw(); },
     quick: (btn) => { const t = btn.dataset.v.toLocaleLowerCase('tr'); S.search = S.search.trim().toLocaleLowerCase('tr') === t ? '' : t; redraw(); },
     // Kayıtta tür seçilince formu silmeden kelimeleri değiştir
+    'mob-gps': (btn) => {
+      if (!navigator.geolocation) { toast('Telefonun konum vermiyor, semt seç.', true); return; }
+      btn.disabled = true; btn.textContent = 'Konum alınıyor…';
+      navigator.geolocation.getCurrentPosition(async (p) => {
+        const lat = p.coords.latitude, lng = p.coords.longitude;
+        const nm = nearestPlace(lat, lng)[0];
+        S.bk.loc = { lat, lng, name: nm, gps: true };
+        S.bk.slots = null; await loadSlotsAuto().catch(fail); paint(bookHtml(S.route));
+      }, () => { btn.disabled = false; btn.textContent = '📍 Şu anki konumumu kullan'; toast('Konum alınamadı. Semt seçebilirsin.', true); }, { enableHighAccuracy: true, timeout: 15000 });
+    },
+    'mob-dist': async (el) => {
+      if (!el.value) return;
+      const c = PLACES[el.value];
+      S.bk.loc = { lat: c[0], lng: c[1], name: el.value, gps: false };
+      S.bk.slots = null; await loadSlotsAuto().catch(fail); paint(bookHtml(S.route));
+    },
+    'work-del': (btn) => {
+      if (!twoStep(btn)) return;
+      busy(btn, async () => {
+        const path = btn.dataset.v;
+        await api.removeFiles([path]).catch(() => {});
+        await api.patch('shops', `id=eq.${S.my.shop.id}`, { work_photos: (S.my.shop.work_photos || []).filter((x) => x !== path) });
+        await refreshMy(); toast('Kaldırıldı.');
+      });
+    },
     ff: (btn) => {
       const f = S.ff || (S.ff = {});
       const k = btn.dataset.k, v = btn.dataset.v;
@@ -3310,7 +3422,13 @@
       const note = String(d.note || '').trim().slice(0, 200);
       const args = { p_hold: b.hold.id, p_name: d.name.trim(), p_phone: phone };
       let res;
-      if (catOf(shop.category).order) {
+      if (shop.mobile) {
+        const adr = String(d.job_address || '').trim();
+        if (adr.length < 8) throw new AppError('ADDRESS_INVALID');
+        store.set('rv_mob_adr', adr);
+        res = await api.rpc('confirm_mobile', { ...args, p_note: note, p_job: { address: adr, district: b.loc ? b.loc.name : '' } });
+        b.dl = { mode: 'mobil', address: adr };
+      } else if (catOf(shop.category).order) {
         const dl = deliveryFrom(d);
         store.set('rv_last_dl', { mode: dl.mode });
         res = await api.rpc('confirm_order', { ...args, p_note: note, p_delivery: dl })
@@ -3418,6 +3536,15 @@
       await api.setPassword(d.password);
       toast('Şifren güncellendi.');
       go('#/berber');
+    },
+    async mobile(d, form) {
+      const areas = Array.from(form.querySelectorAll('input[name="area"]:checked')).map((x) => x.value);
+      const on = !!form.querySelector('input[name="mobile"]').checked;
+      if (on && !areas.length) throw new AppError('AREA_MISSING');
+      await api.patch('shops', `id=eq.${S.my.shop.id}`, { mobile: on, service_areas: areas, travel_kmh: Number(d.travel_kmh) || 30 });
+      S.disc = null;
+      await refreshMy();
+      toast(on ? `Kaydedildi. ${areas.length} bölgeye adrese hizmet açık.` : 'Kaydedildi.');
     },
     async day(d) {
       const occ = d.occasion;
@@ -3816,6 +3943,23 @@
         toast(`${st.name} fotoğrafı eklendi.`);
       });
     }
+    else if (t.id === 'work-in' && t.files && t.files.length) {
+      const files = Array.from(t.files).slice(0, Math.max(0, 24 - (S.my.shop.work_photos || []).length));
+      busy(t, async () => {
+        toast('Fotoğraflar yükleniyor…');
+        const added = [];
+        for (const f of files) {
+          const path = `${S.my.shop.id}/is-${Date.now()}-${rand4()}.jpg`;
+          await api.upload(path, await resize(f));
+          added.push(path);
+        }
+        await api.patch('shops', `id=eq.${S.my.shop.id}`, { work_photos: [...(S.my.shop.work_photos || []), ...added] });
+        S.disc = null;
+        await refreshMy();
+        toast(`${added.length} fotoğraf eklendi.`);
+      });
+    }
+    else if (t.id === 'mob-dist') { ACTS['mob-dist'](t); return; }
     else if (t.id === 'photo-in' && t.files && t.files.length) {
       const files = Array.from(t.files).slice(0, Math.max(0, 8 - (S.my.shop.photos || []).length));
       busy(t, async () => {

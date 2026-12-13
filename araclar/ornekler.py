@@ -144,6 +144,14 @@ SHOPS = [
      [("5'li gül buketi", 570, 30, 0, [0]), ("11'li gül buketi", 850, 30, 0, [0]), ('Ayçiçeği buketi', 800, 30, 0, [0]), ('Lale buketi', 950, 30, 0, [0]),
       ('Gerbera buketi', 550, 30, 0, [0]), ('Papatya buketi', 700, 30, 0, [0]), ('Aranjman (vazoda)', 1300, 45, 1, [0]), ('Orkide (saksıda, çift dal)', 1150, 15, 0, [0]),
       ('Sukulent / kaktüs', 450, 15, 0, [0]), ('Kutuda güller', 1600, 30, 0, [0])], []),
+    ('demo-kopuk-mobil', 'Köpük Mobil Oto Yıkama', 'oto', 'Ümitköy', 'Adrese hizmet (merkez Ümitköy)', H_LONG,
+     [('Serkan', 'Mobil ekip 1'), ('Emre', 'Mobil ekip 2')],
+     [('Mobil iç dış yıkama (adrese)', 650, 60, 0), ('Mobil dış yıkama (susuz)', 450, 40, 0), ('Mobil detaylı iç temizlik', 2800, 150, 1),
+      ('Mobil koltuk ve döşeme yıkama', 2500, 120, 1), ('Mobil buharlı motor temizliği', 700, 45, 0), ('Mobil pasta cila', 4000, 180, 1)], []),
+    ('demo-su-damlasi-mobil', 'Su Damlası Mobil Yıkama', 'oto', 'Keçiören', 'Adrese hizmet (merkez Keçiören)', H_LONG,
+     [('Hakan', 'Mobil ekip')],
+     [('Mobil iç dış yıkama (adrese)', 600, 60, 0), ('Mobil dış yıkama (susuz)', 400, 40, 0), ('Mobil detaylı iç temizlik', 2500, 150, 1),
+      ('Mobil koltuk ve döşeme yıkama', 2200, 120, 1)], []),
 ]
 
 def q(s):
