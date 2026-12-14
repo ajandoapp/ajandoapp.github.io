@@ -95,6 +95,15 @@
       reqPh: 'Örn. Pembe tonlar olsun, kurdele beyaz', bye: 'Güzel günlerde kullanın!', photoTip: 'Hazırladığın buketlerin ve vitrinin fotoğrafları çok iyi sonuç verir. Her ürüne de fotoğraf ekle, müşteri gözüyle seçer.', mainPrice: 'Buket fiyatı' });
   const NAME_PH = { cicek: 'Örn. Lale Çiçekçilik', berber: 'Örn. Makas & Ustura', kuafor: 'Örn. Işıl Kuaför', guzellik: 'Örn. Lavanta Güzellik', spa: 'Örn. Lotus Spa', pilates: 'Örn. Denge Pilates',
     saglik: 'Örn. Dyt. Ayşe Kaya Beslenme', dovme: 'Örn. Mürekkep Tattoo', pet: 'Örn. Pati Veteriner Kliniği', oto: 'Örn. Parlak Oto Yıkama', ders: 'Örn. Kare Matematik Kursu' };
+  // "'den" yazan fiyatın neden değiştiği, türe göre
+  const FROM_WHY = { berber: 'saç uzunluğuna ya da işin detayına', kuafor: 'saç uzunluğuna ya da işin detayına', guzellik: 'bölgeye ya da seans sayısına',
+    spa: 'süreye ya da pakete', pilates: 'pakete ya da seviyeye', saglik: 'görüşmenin kapsamına', dovme: 'boyuta ve detaya', pet: 'dostunun boyuna ve tüyüne',
+    oto: 'aracın boyuna ve kirine', ders: 'seviyeye ve süreye', cicek: 'boyuta ve mevsime' };
+  Object.values(CATS).forEach((c) => { c.fromWhy = FROM_WHY[c.key] || 'işin detayına'; });
+  // Sipariş alan türlerde (çiçekçi) "boş saat" yerine teslim dili
+  Object.values(CATS).forEach((c) => Object.assign(c, c.order
+    ? { soonSort: 'En erken teslim', todayF: 'Bugün teslim edebilen', firstFree: 'İlk teslim saati', firstFreeShort: 'İlk teslim', full7: 'Önümüzdeki 7 gün teslim saati yok' }
+    : { soonSort: 'En erken boş saat', todayF: 'Bugün boş saati var', firstFree: 'İlk boş saat', firstFreeShort: 'İlk boş', full7: 'Önümüzdeki 7 gün dolu' }));
   const catOf = (c) => CATS[c] || CATS.berber;
   // İşletme uygulamasında: kendi işletmenin türü
   const Wm = () => catOf(S.my && S.my.shop && S.my.shop.category);
@@ -503,7 +512,7 @@
     if (changed && r.name === 'book' && S.bk.done) S.bk.slug = null; // yeniden girişte temiz başla
     if (r.name !== 'book' && S.bk.hold) releaseHold();
     if (!api.ready()) { paint(notConfigured(), { focus: true }); return; }
-    const slow = quiet ? 0 : setTimeout(() => { if (my === seq) paint(loading()); }, 180);
+    const slow = quiet ? 0 : setTimeout(() => { if (my === seq) { paint(loading()); document.title = APP; } }, 180);
     try {
       const html = await VIEWS[r.name](r, force || changed);
       clearTimeout(slow);
@@ -562,7 +571,7 @@
     window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap katkıcıları' }).addTo(map);
     pts.forEach((x) => {
       window.L.marker([x.lat, x.lng], { title: x.name, alt: x.name }).addTo(map)
-        .bindPopup(`<b>${esc(x.name)}</b><br>${x.next_free ? `İlk boş: ${esc(nextFreeLabel(x.next_free))}<br>` : ''}<a href="#/b/${esc(x.slug)}">Sayfayı aç</a>`);
+        .bindPopup(`<b>${esc(x.name)}</b><br>${x.next_free ? `${catOf(x.category).firstFreeShort}: ${esc(nextFreeLabel(x.next_free))}<br>` : ''}<a href="#/b/${esc(x.slug)}">Sayfayı aç</a>`);
     });
     if (me) window.L.circleMarker(me, { radius: 7, color: '#1F4E8C' }).addTo(map).bindTooltip('Konumun');
     if (pts.length > 1) map.fitBounds(pts.map((x) => [x.lat, x.lng]), { padding: [24, 24] });
@@ -626,6 +635,9 @@
     if (C && hasCat) list = list.filter((x) => (x.category || 'berber') === C);
     const W = C ? catOf(C) : null;
     const F = S.filt || {};
+    // Filtre düğmeleri sadece seçili türde (ve aramada) karşılığı varsa görünür; açık kalan filtre kapatılabilsin diye yine görünür
+    const base = list;
+    const has = (k, fn) => !!F[k] || base.some(fn);
     const rich = (S.disc || []).some((x) => 'hours' in x);
     const priceOf = (x) => (C && x.hair_price != null ? x.hair_price : x.min_price);
     if (F.open) list = list.filter((x) => nowOpen(x.hours));
@@ -654,16 +666,16 @@
     <p class="hint">Konumun telefonundan dışarı gönderilmez; mesafe telefonda hesaplanır.</p>
     <div class="chips" role="group" aria-label="Sıralama" style="margin:14px 0 4px">
       <button class="chip" aria-pressed="${S.sort === 'near'}" data-act="sort" data-v="near">En yakın</button>
-      <button class="chip" aria-pressed="${S.sort === 'soon'}" data-act="sort" data-v="soon">En erken boş saat</button>
+      <button class="chip" aria-pressed="${S.sort === 'soon'}" data-act="sort" data-v="soon">${W ? W.soonSort : 'En erken boş saat'}</button>
       <button class="chip" aria-pressed="${S.sort === 'rate'}" data-act="sort" data-v="rate">En yüksek puan</button>
       <button class="chip" aria-pressed="${S.sort === 'cheap'}" data-act="sort" data-v="cheap">En uygun fiyat</button>
     </div>
     <div class="chips" role="group" aria-label="Filtreler" style="margin:6px 0 4px">
       ${rich ? `<button class="chip" aria-pressed="${!!F.open}" data-act="filt" data-v="open">Şu an açık</button>` : ''}
-      <button class="chip" aria-pressed="${!!F.today}" data-act="filt" data-v="today">Bugün boş saati var</button>
-      ${rich ? `<button class="chip" aria-pressed="${!!F.deal}" data-act="filt" data-v="deal">İndirimli saat</button>` : ''}
-      ${(S.disc || []).some((x) => x.mobile) ? `<button class="chip" aria-pressed="${!!F.mob}" data-act="filt" data-v="mob">🚐 Adrese gelenler</button>` : ''}
-      ${(S.disc || []).some((x) => x.has_classes) ? `<button class="chip" aria-pressed="${!!F.cls}" data-act="filt" data-v="cls">Grup dersi var</button>` : ''}
+      <button class="chip" aria-pressed="${!!F.today}" data-act="filt" data-v="today">${W ? W.todayF : 'Bugün boş saati var'}</button>
+      ${rich && has('deal', (x) => x.off_peak) ? `<button class="chip" aria-pressed="${!!F.deal}" data-act="filt" data-v="deal">İndirimli saat</button>` : ''}
+      ${has('mob', (x) => x.mobile) ? `<button class="chip" aria-pressed="${!!F.mob}" data-act="filt" data-v="mob">🚐 Adrese gelenler</button>` : ''}
+      ${has('cls', (x) => x.has_classes) ? `<button class="chip" aria-pressed="${!!F.cls}" data-act="filt" data-v="cls">Grup dersi var</button>` : ''}
     </div>
     <div class="row" style="align-items:flex-end;gap:8px">
       ${rich ? `<div style="flex:1 1 160px"><label for="price-f">${W ? W.mainPrice : 'Başlangıç fiyatı'}</label><select id="price-f"><option value="">Hepsi</option><option value="lt500" ${F.price === 'lt500' ? 'selected' : ''}>500 ₺ altı</option><option value="mid" ${F.price === 'mid' ? 'selected' : ''}>500–800 ₺</option><option value="gt800" ${F.price === 'gt800' ? 'selected' : ''}>800 ₺ üstü</option></select></div>` : ''}
@@ -703,7 +715,8 @@
   function shopCard(x) {
     const thumb = x.photo ? `<img class="thumb" src="${esc(api.photoUrl(x.photo))}" alt="" loading="lazy">` : `<div class="thumb ph" aria-hidden="true">${esc(x.name.trim()[0] || '?')}</div>`;
     const rating = x.review_count ? `<span class="stars">★ ${String(x.rating).replace('.', ',')}</span> (${x.review_count} yorum)` : 'Henüz yorum yok';
-    const free = !x.accepting ? '<span class="hot">Şu an online randevu almıyor</span>' : x.next_free ? `İlk boş saat: <b>${esc(nextFreeLabel(x.next_free))}</b>` : 'Önümüzdeki 7 gün dolu';
+    const XW = catOf(x.category);
+    const free = !x.accepting ? `<span class="hot">Şu an online ${XW.order ? 'sipariş' : 'randevu'} almıyor</span>` : x.next_free ? `${XW.firstFree}: <b>${esc(nextFreeLabel(x.next_free))}</b>` : XW.full7;
     return `<li class="card shop-li"><a class="shop-card" href="#/b/${esc(x.slug)}">${thumb}<div>
       <div class="row"><h2>${esc(x.name)}</h2>${x.fav ? '<span class="badge fav">Favorin</span>' : ''}${isDemo(x) ? '<span class="badge demo">Örnek işletme</span>' : ''}</div>
       ${!S.cat && x.category ? `<p class="cat-tag"><span aria-hidden="true">${catOf(x.category).icon} </span>${catOf(x.category).label}</p>` : ''}
@@ -778,19 +791,19 @@
       ${laterRows ? `<details class="cl-more"><summary>Sonraki haftalar (${later.length} ders)</summary><ul class="plain card cl-list">${laterRows}</ul></details>` : ''}`;
   }
   // "Fiyatlar 3 gün önce güncellendi": müşteri fiyatın güncel olduğunu görsün
-  function pricesAge(services) {
+  function pricesAge(services, W = CATS.berber) {
     const ts = services.map((v) => v.updated_at).filter(Boolean).sort();
     if (!ts.length) return '';
     const last = ts[ts.length - 1];
     const days = Math.floor((Date.now() - new Date(last).getTime()) / 86400000);
     const when = days <= 0 ? 'bugün' : days === 1 ? 'dün' : days < 31 ? `${days} gün önce` : dLabel(dateOf(last), { day: 'numeric', month: 'long', year: 'numeric' }) + "'de";
-    return `<p class="hint price-age">✓ Fiyatlar ${esc(when)} güncellendi. Randevuda gördüğün fiyat geçerlidir.</p>`;
+    return `<p class="hint price-age">✓ Fiyatlar ${esc(when)} güncellendi. ${W.order ? 'Siparişte' : 'Randevuda'} gördüğün fiyat geçerlidir.</p>`;
   }
   const ctokens = () => store.get('rv_ctokens', []);
   const ratingOf = (rv) => (rv.length ? (rv.reduce((a, r) => a + r.rating, 0) / rv.length).toFixed(1).replace('.', ',') : null);
   function reviewsHtml(rv, W = CATS.berber) {
-    if (!rv.length) return '<p class="mut">Henüz yorum yok. Randevusu tamamlanan müşteriler yorum yazabilir.</p>';
-    return `<p class="hint">Buradaki her yorumu, randevusu gerçekten tamamlanmış bir müşteri yazdı. Sahte yorum yazılamaz.</p><ul class="plain">${rv.map((r) => `<li class="appt"><p><span class="stars" aria-label="5 üzerinden ${r.rating} puan">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span> <b>${esc(r.author)}</b> <span class="mut">${esc(dLabel(dateOf(r.created_at), { day: 'numeric', month: 'long', year: 'numeric' }))}</span> <span class="verified" title="Bu yorumu sadece randevusu tamamlanan müşteri yazabilir">✓ Randevuyla doğrulandı</span></p>
+    if (!rv.length) return `<p class="mut">Henüz yorum yok. ${W.order ? 'Siparişi' : 'Randevusu'} tamamlanan müşteriler yorum yazabilir.</p>`;
+    return `<p class="hint">Buradaki her yorumu, ${W.order ? 'siparişi' : 'randevusu'} gerçekten tamamlanmış bir müşteri yazdı. Sahte yorum yazılamaz.</p><ul class="plain">${rv.map((r) => `<li class="appt"><p><span class="stars" aria-label="5 üzerinden ${r.rating} puan">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span> <b>${esc(r.author)}</b> <span class="mut">${esc(dLabel(dateOf(r.created_at), { day: 'numeric', month: 'long', year: 'numeric' }))}</span> <span class="verified" title="Bu yorumu sadece ${W.order ? 'siparişi' : 'randevusu'} tamamlanan müşteri yazabilir">✓ ${W.order ? 'Siparişle' : 'Randevuyla'} doğrulandı</span></p>
       <p>${esc(r.body)}</p>${r.reply ? `<p class="mut"><b>${W.ShopGen} yanıtı:</b> ${esc(r.reply)}</p>` : ''}
       ${CFG.contactEmail && /@/.test(CFG.contactEmail) ? `<a class="hint" href="mailto:${esc(CFG.contactEmail)}?subject=${q('Yorum bildirimi')}&body=${q(`Uygunsuz bulduğum yorum: ${r.id}\nNedeni: `)}">Bu yorumu bildir</a>` : ''}</li>`).join('')}</ul>`;
   }
@@ -801,10 +814,15 @@
     const avg = ratingOf(reviews);
     const pics = (s.photos || []).map((p, i) => `<img src="${esc(api.photoUrl(p))}" alt="${esc(s.name)} fotoğrafı ${i + 1}" loading="lazy">`).join('');
     const ok = s.accepting;
-    const menu = staff.map((st) => {
+    const line = (v) => `${v.photo ? `<img class="svc-ph" src="${esc(api.photoUrl(v.photo))}" alt="" loading="lazy">` : ''}<span class="svc-tx">${esc(v.name)}${W.order ? '' : ` <small class="mut">${v.duration} dk</small>`}${v.compare_price > v.price ? ' <span class="badge deal">Paket</span>' : ''}${v.description ? `<small class="desc">${esc(v.description)}</small>` : ''}</span><b>${v.compare_price > v.price ? `<s class="mut">${TL(v.compare_price)}</s> ` : ''}${TLf(v)}</b>`;
+    // Çiçekçi gibi sipariş alan yerlerde: florist başlığı yok, her ürün bir kez
+    const seen = new Set();
+    const products = W.order ? services.filter((v) => staff.some((st) => st.id === v.staff_id) && !seen.has(v.name) && seen.add(v.name)) : [];
+    const menu = W.order ? (products.length ? `<section class="card staff-card"><ul class="plain">${products.map((v) => (ok
+      ? `<li><button class="svc-line" data-act="book-from" data-v="${v.staff_id}|${v.id}" aria-label="${esc(v.name)}, ${TLf(v)}: sipariş ver">${line(v)}</button></li>`
+      : `<li class="svc-line">${line(v)}</li>`)).join('')}</ul></section>` : '') : staff.map((st) => {
       const sv = services.filter((v) => v.staff_id === st.id);
       if (!sv.length) return '';
-      const line = (v) => `${v.photo ? `<img class="svc-ph" src="${esc(api.photoUrl(v.photo))}" alt="" loading="lazy">` : ''}<span class="svc-tx">${esc(v.name)} <small class="mut">${v.duration} dk</small>${v.compare_price > v.price ? ' <span class="badge deal">Paket</span>' : ''}${v.description ? `<small class="desc">${esc(v.description)}</small>` : ''}</span><b>${v.compare_price > v.price ? `<s class="mut">${TL(v.compare_price)}</s> ` : ''}${TLf(v)}</b>`;
       const head = `${avatar(st, 'lg')}<span class="who"><b>${esc(st.name)}</b><span class="mut">${esc(st.title)}</span></span>`;
       return `<section class="card staff-card">
         ${ok ? `<button class="staff-head" data-act="book-from" data-v="${st.id}|" aria-label="${esc(st.name)} ile randevu al">${head}<span class="go">Randevu al ›</span></button>` : `<div class="staff-head">${head}</div>`}
@@ -815,7 +833,7 @@
     return `<a class="back" href="#/">‹ Geri</a>
     ${pics ? `<div class="pics hero">${pics}</div>` : ''}
     <h1>${esc(s.name)}</h1>
-    ${isDemo(s) ? '<p class="demo-note" role="note"><b>Örnek işletme.</b> Uygulamanın nasıl çalıştığını göstermek için eklendi; gerçek bir yer değil. Fiyatlar Aralık 2026 Ankara ortalamalarından alındı. Burada aldığın randevu ya da ders kaydı kimseye ulaşmaz.</p>' : ''}
+    ${isDemo(s) ? '<p class="demo-note" role="note"><b>Örnek işletme.</b> Uygulamanın nasıl çalıştığını göstermek için eklendi; gerçek bir yer değil. Fiyatlar Aralık 2026 Ankara ortalamalarından alındı. Burada aldığın randevu, verdiğin sipariş ya da ders kaydı kimseye ulaşmaz.</p>' : ''}
     <p class="cat-tag"><span aria-hidden="true">${W.icon} </span>${W.label}</p>
     ${s.mobile ? `<p class="card mob-card"><b>🚐 Adrese geliyor.</b> Aracın nerede ise oraya gelir; randevu alırken konumunu soracağız.<br><span class="mut">Hizmet bölgeleri: ${esc((s.service_areas || []).join(', ') || 'belirtilmedi')}</span></p>`
       : `<p class="mut">${esc([s.address, s.district, s.city].filter(Boolean).join(', '))}</p>`}
@@ -828,9 +846,9 @@
     </div>
     ${s.loyalty_target > 0 ? `<p class="card loyal"><b>Sadakat kartı:</b> her ${s.loyalty_target}. ziyaretinde ${esc(s.loyalty_reward || 'hediye')}. Damgaların Randevularım ekranında birikir.</p>` : ''}
     ${(s.off_peak || []).length ? `<p class="card deal-card"><b>İndirimli saatler</b><br>${s.off_peak.map((r) => esc(dealText(r))).join('<br>')}</p>` : ''}
-    ${ok && menu ? '' : `<p class="card hot">${ok ? `Bu ${W.shop} henüz hizmet eklemedi.` : `${W.Shop} şu an online randevu almıyor.`}</p>`}
-    ${menu ? `<h2>${W.Pros} ve fiyatlar</h2>${pricesAge(services)}${ok ? `<p class="hint">${W.ProDat} ya da bir hizmete dokun, randevuya geç. Sonra birden fazla hizmet de seçebilirsin.</p>` : ''}${services.some((v) => v.price_from) ? `<p class="hint">"'den" yazan fiyatlar saç uzunluğuna ya da bölgeye göre değişir; kesin fiyatı ${W.shop} söyler.</p>` : ''}${menu}` : ''}
-    ${ok && menu ? `<a class="btn" href="#/b/${esc(s.slug)}/randevu">Randevu al</a>` : ''}
+    ${ok && menu ? '' : `<p class="card hot">${ok ? `Bu ${W.shop} henüz ${W.order ? 'ürün' : 'hizmet'} eklemedi.` : `${W.Shop} şu an online ${W.order ? 'sipariş' : 'randevu'} almıyor.`}</p>`}
+    ${menu ? `<h2>${W.order ? 'Ürünler' : W.Pros} ve fiyatlar</h2>${pricesAge(services, W)}${ok ? `<p class="hint">${W.order ? 'Bir ürüne dokun, siparişe geç. Sonra birden fazla ürün de seçebilirsin.' : `${W.ProDat} ya da bir hizmete dokun, randevuya geç. Sonra birden fazla hizmet de seçebilirsin.`}</p>` : ''}${services.some((v) => v.price_from) ? `<p class="hint">"'den" yazan fiyatlar ${W.fromWhy} göre değişir; kesin fiyatı ${W.shop} söyler.</p>` : ''}${menu}` : ''}
+    ${ok && menu ? `<a class="btn" href="#/b/${esc(s.slug)}/randevu">${W.order ? 'Sipariş ver' : 'Randevu al'}</a>` : ''}
     ${classListHtml(s, classes || [], W)}
     ${(s.work_photos || []).length ? `<h2>Yaptığı işler</h2><div class="pics work">${s.work_photos.map((p, i) => `<img src="${esc(api.photoUrl(p))}" alt="${esc(s.name)}: yaptığı iş ${i + 1}" loading="lazy">`).join('')}</div>` : ''}
     <h2>Yorumlar</h2><div class="card">${reviewsHtml(reviews, W)}</div>`;
@@ -895,19 +913,19 @@
     const W = catOf(s.category);
     if (b.done && b.done.moved) return movedHtml(s, b.done);
     if (b.done) return doneHtml(s, b.done);
-    if (!s.accepting) return `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>${esc(s.name)}</h1><p class="card hot">${W.Shop} şu an online randevu almıyor. ${W.ShopAcc} arayabilirsin.</p>`;
+    if (!s.accepting) return `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>${esc(s.name)}</h1><p class="card hot">${W.Shop} şu an online ${W.order ? 'sipariş' : 'randevu'} almıyor. ${W.ShopAcc} arayabilirsin.</p>`;
     const bookable = staff.filter((st) => services.some((v) => v.staff_id === st.id));
     let h = `<a class="back" href="#/b/${esc(s.slug)}">‹ ${esc(s.name)}</a><h1>${b.resched ? 'Yeni saat seç' : W.order ? 'Sipariş ver' : 'Randevu al'}</h1>${W.order && !b.resched ? '<p class="mut">Ürünü seç, teslim gününü ve saatini seç; sonra kime gideceğini yaz.</p>' : ''}${b.resched ? `<p class="card resched-note">Randevunu taşıyorsun. Eski saatin (${esc(relDay(dateOf(b.resched.at)))}, ${esc(hm(b.resched.at))}) yeni saati onaylayana kadar senin.</p>` : ''}
-      <h2 id="h-staff">Kimden almak istersin?</h2><div class="picks" role="group" aria-labelledby="h-staff">${bookable.map((st) =>
-        `<button class="card pick" aria-pressed="${b.staff === st.id}" data-act="pick-staff" data-v="${st.id}">${avatar(st)}<b>${esc(st.name)}</b><span class="mut">${esc(st.title)}</span></button>`).join('')}</div>`;
-    if (!bookable.length) return `${h}<p class="card">Bu ${W.shop} henüz hizmet eklemedi.</p>`;
+      ${W.order && bookable.length === 1 ? '' : `<h2 id="h-staff">Kimden almak istersin?</h2><div class="picks" role="group" aria-labelledby="h-staff">${bookable.map((st) =>
+        `<button class="card pick" aria-pressed="${b.staff === st.id}" data-act="pick-staff" data-v="${st.id}">${avatar(st)}<b>${esc(st.name)}</b><span class="mut">${esc(st.title)}</span></button>`).join('')}</div>`}`;
+    if (!bookable.length) return `${h}<p class="card">Bu ${W.shop} henüz ${W.order ? 'ürün' : 'hizmet'} eklemedi.</p>`;
     if (b.staff) {
       const sv = services.filter((v) => v.staff_id === b.staff);
       const pk = picked(services);
       h += `<h2 id="h-svc">${W.order ? 'Ürünler' : 'Hizmetler'}</h2><p class="hint" id="svc-hint">Birden fazla seçebilirsin (örneğin ${W.svcEx}).</p>
         <div class="chips" role="group" aria-labelledby="h-svc" aria-describedby="svc-hint">${sv.map((v) =>
-        `<button class="chip" aria-pressed="${b.svcs.includes(v.id)}" data-act="pick-svc" data-v="${v.id}">${b.svcs.includes(v.id) ? '<span aria-hidden="true">✓ </span>' : ''}${esc(v.name)}<small>${TLf(v)}, ${v.duration} dk</small></button>`).join('')}</div>
-        ${pk.list.length > 1 ? `<p class="card sum" role="status"><b>${esc(pk.name)}</b><br>Toplam ${pk.mins} dk, ${pk.list.some((v) => v.price_from) ? `${TL(pk.price)}'den başlayan` : TL(pk.price)}</p>` : ''}${pk.list.some((v) => v.price_from) ? `<p class="hint">Seçtiğin hizmetlerden en az birinin fiyatı saç uzunluğuna ya da bölgeye göre değişir. Kesin fiyatı ${W.shop} söyler.</p>` : ''}`;
+        `<button class="chip" aria-pressed="${b.svcs.includes(v.id)}" data-act="pick-svc" data-v="${v.id}">${b.svcs.includes(v.id) ? '<span aria-hidden="true">✓ </span>' : ''}${esc(v.name)}<small>${TLf(v)}${W.order ? '' : `, ${v.duration} dk`}</small></button>`).join('')}</div>
+        ${pk.list.length > 1 ? `<p class="card sum" role="status"><b>${esc(pk.name)}</b><br>Toplam ${W.order ? '' : `${pk.mins} dk, `}${pk.list.some((v) => v.price_from) ? `${TL(pk.price)}'den başlayan` : TL(pk.price)}</p>` : ''}${pk.list.some((v) => v.price_from) ? `<p class="hint">Seçtiğin hizmetlerden en az birinin fiyatı ${W.fromWhy} göre değişir. Kesin fiyatı ${W.shop} söyler.</p>` : ''}`;
     }
     if (b.svcs.length) {
       const days = bkDays();
@@ -1276,7 +1294,7 @@
   function authHtml() {
     const t = S.authTab;
     return `<h1>İşletme paneli</h1>
-    <p class="mut">Berber, kuaför, güzellik salonu, klinik, stüdyo ya da oto yıkama; randevuyla çalışan her işletmeyi ekle, randevularını tek ekrandan yönet. Ücretsiz.</p>
+    <p class="mut">Berber, kuaför, güzellik salonu, klinik, stüdyo, oto yıkama ya da çiçekçi; randevu ya da siparişle çalışan her işletmeyi ekle, hepsini tek ekrandan yönet. Ücretsiz.</p>
     <nav class="subnav" aria-label="Giriş türü">
       <a href="#/berber" ${t === 'login' ? 'aria-current="page"' : ''} data-act="auth-tab" data-v="login">Giriş yap</a>
       <a href="#/berber" ${t === 'signup' ? 'aria-current="page"' : ''} data-act="auth-tab" data-v="signup">Kayıt ol</a>
@@ -2158,7 +2176,7 @@
       </div>`;
     }).join('');
     return `<section class="card" id="s-menu"><h2 style="margin-top:0">Fiyat listesi</h2>
-      <p class="mut" id="pl-help">Sadece fiyatları yaz. Fiyatı boş bıraktığın hizmet ${W.shopPossLoc} görünmez. Fiyatı saç uzunluğuna ya da bölgeye göre değişen hizmetlerde "'den başlar" işaretli kalsın; müşteri "800 ₺'den" diye görür. ${multi ? `Fiyat bütün ${W.prosDat} uygulanır; bir ${W.proGen} fiyatı farklıysa ya da o hizmeti yapmıyorsa "${W.ProDat} göre farklı fiyat"ı aç.` : ''}</p>
+      <p class="mut" id="pl-help">Sadece fiyatları yaz. Fiyatı boş bıraktığın hizmet ${W.shopPossLoc} görünmez. Fiyatı ${W.fromWhy} göre değişen hizmetlerde "'den başlar" işaretli kalsın; müşteri "800 ₺'den" diye görür. ${multi ? `Fiyat bütün ${W.prosDat} uygulanır; bir ${W.proGen} fiyatı farklıysa ya da o hizmeti yapmıyorsa "${W.ProDat} göre farklı fiyat"ı aç.` : ''}</p>
       <form data-form="price-list" novalidate><div class="pl">${rows}</div>
         <div class="pl-row pl-new"><label for="pl-nx" class="pl-name">Başka hizmet</label>
           <input id="pl-nx" name="nx" maxlength="40" placeholder="Hizmet adı" list="svc-names">
@@ -2775,7 +2793,7 @@
       <button class="btn">Kaydet</button><button type="button" class="btn sec" data-act="day-cancel" data-v="">Vazgeç</button></form>`;
   }
   const DAY_QUICK = [['anne', 'dogum', 'Annem', 'Annemin doğum günü'], ['anne', 'anneler', 'Annem', 'Anneler Günü'], ['sevgili', 'sevgililer', 'Sevgilim', 'Sevgililer Günü'],
-    ['es', 'evlilik', 'Eşim', 'Evlilik yıl dönümü'], ['sevgili', 'dogum', 'Sevgilim', 'Sevgilimin doğum günü'], ['es', 'dogum', 'Eşim', 'Eşimin doğum günü'], ['ogretmen', 'ogretmenler', 'Öğretmenim', 'Öğretmenler Günü']];
+    ['es', 'evlilik', 'Eşim', 'Evlilik yıl dönümü'], ['sevgili', 'dogum', 'Sevgilim', 'Sevgilimin doğum günü'], ['es', 'dogum', 'Eşim', 'Eşimin doğum günü'], ['baba', 'dogum', 'Babam', 'Babamın doğum günü'], ['baba', 'babalar', 'Babam', 'Babalar Günü'], ['ogretmen', 'ogretmenler', 'Öğretmenim', 'Öğretmenler Günü']];
   function daysHtml(r) {
     const list = S.days || [];
     const pushOn = store.get('rv_remind', false) && 'Notification' in window && Notification.permission === 'granted';
