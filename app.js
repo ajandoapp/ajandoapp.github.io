@@ -239,11 +239,13 @@
     CLASS_NOT_FOUND: 'Bu ders artık yok. Sayfayı yenile.',
     CLASS_INVALID: 'Ders bilgilerini kontrol et: ad en az 2 harf, kontenjan 2-200 kişi, saat ve süre dolu olmalı.',
     CASH_INVALID: 'Tutarı 0\'dan büyük bir sayı olarak yaz.',
+    REVIEW_NOT_FOUND: 'Bu yorum artık yok. Sayfayı yenile.',
+    REASON_INVALID: 'Bildirme nedenini seç.',
     UNKNOWN: 'Bir şeyler ters gitti. Tekrar dene.',
   };
   const KNOWN = ['SLOT_TAKEN', 'HOLD_EXPIRED', 'NAME_INVALID', 'PHONE_INVALID', 'TOO_MANY', 'CANNOT_CANCEL', 'REVIEW_NOT_ALLOWED',
     'ALREADY_REVIEWED', 'REVIEW_INVALID', 'RATING_INVALID', 'DAY_INVALID', 'SHOP_NOT_FOUND', 'STAFF_NOT_IN_SHOP', 'SERVICE_NOT_FOR_STAFF',
-    'NOT_AUTHENTICATED', 'NOT_ADMIN', 'NOSHOW_BLOCKED', 'INVITE_INVALID', 'OWNS_SHOP', 'NOT_ALLOWED',
+    'NOT_AUTHENTICATED', 'NOT_ADMIN', 'REVIEW_NOT_FOUND', 'REASON_INVALID', 'NOSHOW_BLOCKED', 'INVITE_INVALID', 'OWNS_SHOP', 'NOT_ALLOWED',
     'CLASS_FULL', 'ALREADY_BOOKED', 'CLASS_STARTED', 'CLASS_NOT_FOUND', 'CLASS_INVALID', 'CASH_INVALID', 'DELIVERY_INVALID', 'AREA_MISSING', 'ADDRESS_INVALID', 'DAY_DATE_MISSING', 'DAY_LIMIT', 'DAY_NOT_FOUND', 'CHECK_INVALID'];
   function codeOf(data, status) {
     const d = data && typeof data === 'object' ? data : {};
@@ -648,12 +650,18 @@
     if (F.price === 'lt500') list = list.filter((x) => priceOf(x) != null && priceOf(x) < 500);
     if (F.price === 'mid') list = list.filter((x) => priceOf(x) != null && priceOf(x) >= 500 && priceOf(x) <= 800);
     if (F.price === 'gt800') list = list.filter((x) => priceOf(x) != null && priceOf(x) > 800);
-    S.discList = list;
     const byKm = (a, b) => (a.km == null) - (b.km == null) || (a.km || 0) - (b.km || 0);
     const bySoon = (a, b) => (a.next_free == null) - (b.next_free == null) || String(a.next_free).localeCompare(String(b.next_free)) || byKm(a, b);
     const byRate = (a, b) => (b.review_count ? Number(b.rating) : 0) - (a.review_count ? Number(a.rating) : 0) || (b.review_count || 0) - (a.review_count || 0) || byKm(a, b);
     const byPrice = (a, b) => (priceOf(a) == null) - (priceOf(b) == null) || (priceOf(a) || 0) - (priceOf(b) || 0) || byKm(a, b);
     list.sort((a, b) => (b.fav - a.fav) || (S.sort === 'soon' ? bySoon(a, b) : S.sort === 'rate' ? byRate(a, b) : S.sort === 'cheap' ? byPrice(a, b) : byKm(a, b)));
+    // Örnek (demo) işletmeler gerçeklerle karışmasın: ayrı, kapalı bir bölümde dururlar
+    const demos = list.filter(isDemo);
+    const reals = list.filter((x) => !isDemo(x));
+    S.discList = reals.length ? reals : list;
+    const demoSec = demos.length ? `<details class="card demo-sec" ${reals.length ? '' : 'open'}><summary>Örnek işletmeler (${demos.length})</summary>
+      <p class="hint">Bunlar uygulamayı denemen için konmuş örnek işletmeler. Buradan aldığın randevu gerçek bir işletmeye gitmez.</p>
+      <ul class="plain">${demos.map(shopCard).join('')}</ul></details>` : '';
     const locOpts = Object.keys(PLACES).map((k) => `<option ${S.loc && S.loc.name === k ? 'selected' : ''}>${esc(k)}</option>`).join('');
     const mine = S.loc && !PLACES[S.loc.name] ? `<option selected>${esc(S.loc.name)}</option>` : '';
     const bizUser = !BIZ && api.session && api.session.access_token;
@@ -685,7 +693,8 @@
     <label for="search" class="sr-only">İşletme ara</label>
     <input id="search" type="search" placeholder="${W ? `${W.label} ya da semt ara` : 'İşletme, hizmet ya da semt ara'}" value="${esc(S.search)}" autocomplete="off" style="margin-top:10px">
     ${f.length ? '<p class="hint">Favorilerin listenin başında görünür.</p>' : ''}
-    <ul class="plain" id="shop-list" aria-live="polite">${list.map(shopCard).join('') || `<li class="card empty"><p><b>${term ? 'Aramana uyan yer yok.' : W ? `Bu bölgede henüz ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz listede işletme yok.'}</b></p><p class="mut">İşletme sahibi misin? <a href="${ROOT}isletme/">Ayırtsana İşletme</a> ile ücretsiz ekle.</p></li>`}</ul>
+    <ul class="plain" id="shop-list" aria-live="polite">${reals.map(shopCard).join('') || (demos.length ? `<li class="card empty"><p><b>${term ? 'Aramana uyan gerçek işletme yok.' : W ? `Bu bölgede henüz gerçek ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz gerçek işletme yok.'}</b> Aşağıdaki örneklerle uygulamayı deneyebilirsin.</p></li>` : '') || `<li class="card empty"><p><b>${term ? 'Aramana uyan yer yok.' : W ? `Bu bölgede henüz ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz listede işletme yok.'}</b></p><p class="mut">İşletme sahibi misin? <a href="${ROOT}isletme/">Ayırtsana İşletme</a> ile ücretsiz ekle.</p></li>`}</ul>
+    ${demoSec}
     <aside class="card biz-cta"><p><b>Randevuyla mı çalışıyorsun?</b></p><p class="mut">Berber, kuaför, klinik, stüdyo, oto yıkama… İşletmeni ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Ayırtsana İşletme'yi aç</a></aside>`;
   }
   // Tür seçici: seçili tür yokken kutucuk ızgarası, seçiliyken tek satır + "Değiştir"
@@ -805,7 +814,16 @@
     if (!rv.length) return `<p class="mut">Henüz yorum yok. ${W.order ? 'Siparişi' : 'Randevusu'} tamamlanan müşteriler yorum yazabilir.</p>`;
     return `<p class="hint">Buradaki her yorumu, ${W.order ? 'siparişi' : 'randevusu'} gerçekten tamamlanmış bir müşteri yazdı. Sahte yorum yazılamaz.</p><ul class="plain">${rv.map((r) => `<li class="appt"><p><span class="stars" aria-label="5 üzerinden ${r.rating} puan">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span> <b>${esc(r.author)}</b> <span class="mut">${esc(dLabel(dateOf(r.created_at), { day: 'numeric', month: 'long', year: 'numeric' }))}</span> <span class="verified" title="Bu yorumu sadece ${W.order ? 'siparişi' : 'randevusu'} tamamlanan müşteri yazabilir">✓ ${W.order ? 'Siparişle' : 'Randevuyla'} doğrulandı</span></p>
       <p>${esc(r.body)}</p>${r.reply ? `<p class="mut"><b>${W.ShopGen} yanıtı:</b> ${esc(r.reply)}</p>` : ''}
-      ${CFG.contactEmail && /@/.test(CFG.contactEmail) ? `<a class="hint" href="mailto:${esc(CFG.contactEmail)}?subject=${q('Yorum bildirimi')}&body=${q(`Uygunsuz bulduğum yorum: ${r.id}\nNedeni: `)}">Bu yorumu bildir</a>` : ''}</li>`).join('')}</ul>`;
+      ${rvReportHtml(r.id)}</li>`).join('')}</ul>`;
+  }
+  // Yorum bildirme (Google Play kullanıcı içeriği kuralı): uygulama içinden, nedeni seçilerek
+  const REPORT_REASONS = [['hakaret', 'Hakaret, küfür ya da nefret söylemi'], ['yalan', 'Yalan ya da yanıltıcı'], ['kisisel', 'Kişisel bilgi paylaşıyor'], ['reklam', 'Reklam ya da spam'], ['alakasiz', 'Bu işletmeyle ilgisiz'], ['diger', 'Başka bir neden']];
+  function rvReportHtml(id) {
+    if (store.get('rv_reported', []).includes(id)) return '<p class="hint">✓ Bu yorumu bildirdin. İnceleyip gerekirse kaldıracağız.</p>';
+    return `<details class="rep"><summary class="hint">Bu yorumu bildir</summary><form data-form="report-review" novalidate><input type="hidden" name="id" value="${id}">
+      <label for="rr-${id}">Neden uygunsuz?</label><select id="rr-${id}" name="reason"><option value="">Seç</option>${REPORT_REASONS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+      <label for="rn-${id}">Eklemek istediğin (isteğe bağlı)</label><input id="rn-${id}" name="note" maxlength="300">
+      <button class="sm" style="margin-top:8px">Bildir</button></form></details>`;
   }
   function shopHtml(r) {
     const { shop: s, staff, services, reviews, classes } = S.shops[r.slug];
@@ -1480,7 +1498,11 @@
     m.notes = Object.fromEntries(notes.map((n) => [n.ckey, n.note]));
     m.bdays = Object.fromEntries(notes.filter((n) => n.birthday).map((n) => [n.ckey, n.birthday]));
   }
-  async function loadAdmin() { S.adminRows = await api.rpc('admin_shops'); }
+  async function loadAdmin() {
+    const [rows, reps] = await Promise.all([api.rpc('admin_shops'), api.rpc('admin_reports').catch((e) => { if (e.code === 'SETUP_MISSING') return null; throw e; })]);
+    S.adminRows = rows;
+    S.adminReports = reps;
+  }
   async function loadSettings() {
     [S.my.reviews, S.my.closures] = await Promise.all([
       api.get('reviews', `shop_id=eq.${S.my.shop.id}&select=*&order=created_at.desc&limit=100`),
@@ -2296,7 +2318,7 @@
     }).join('');
     const rv = (m.reviews || []).map((r) => `<li class="appt"><p><span class="stars" aria-label="${r.rating} yıldız">${'★'.repeat(r.rating)}</span> <b>${esc(r.author)}</b></p><p>${esc(r.body)}</p>
       <form data-form="reply" novalidate><input type="hidden" name="id" value="${r.id}"><label for="rp-${r.id}">Yanıtın</label>
-      <input id="rp-${r.id}" name="reply" maxlength="500" value="${esc(r.reply || '')}"><button class="sm" style="margin-top:8px">${r.reply ? 'Yanıtı güncelle' : 'Yanıtla'}</button></form></li>`).join('');
+      <input id="rp-${r.id}" name="reply" maxlength="500" value="${esc(r.reply || '')}"><button class="sm" style="margin-top:8px">${r.reply ? 'Yanıtı güncelle' : 'Yanıtla'}</button></form>${rvReportHtml(r.id)}</li>`).join('');
     return `<h1>Ayarlar</h1>
     ${statusCard()}
     ${S.route && S.route.tab === 'ayarlar' ? firstStepsHtml() : ''}
@@ -2429,7 +2451,18 @@
           <label for="an-${r.id}">${r.is_active ? 'Yayından kaldırma nedeni' : 'Reddetme nedeni'} (işletme sahibi görür)</label><input id="an-${r.id}" name="note" maxlength="200">
           <button class="sm" style="margin-top:8px">${r.is_active ? 'Yayından kaldır' : 'Reddet'}</button></form>` : ''}</li>`;
     };
+    const reps = S.adminReports;
+    const rName = Object.fromEntries(REPORT_REASONS);
+    const repCard = (x) => `<li class="card adm"><p><span class="stars" aria-label="${x.rating} yıldız">${'★'.repeat(x.rating || 0)}</span> <b>${esc(x.author || '')}</b> · <a href="#/b/${esc(x.shop_slug)}">${esc(x.shop_name || '')}</a>${x.hidden ? ' <span class="badge st-cancelled">Gizli</span>' : ''}</p>
+        <p>${esc(x.body || '')}</p>${x.reply ? `<p class="mut"><b>İşletme yanıtı:</b> ${esc(x.reply)}</p>` : ''}
+        <p class="hot">${x.n} bildirim${x.by_shop ? ' (işletme sahibi de bildirdi)' : ''}: ${(x.reasons || []).map((k) => esc(rName[k] || k)).join(', ')}</p>
+        ${(x.notes || []).filter(Boolean).map((t) => `<p class="mut">“${esc(t)}”</p>`).join('')}
+        <div class="acts"><button class="sm pri" data-act="admin-rv" data-v="${x.review_id}|1" data-two="1">Yorumu gizle</button><button class="sm" data-act="admin-rv" data-v="${x.review_id}|0">Sorun yok, kalsın</button></div></li>`;
+    const repSec = reps == null ? '<p class="hot">Yorum bildirimleri için veritabanının 20. parçası henüz çalıştırılmadı.</p>'
+      : `<h2>Bildirilen yorumlar (${reps.length})</h2><p class="mut">Müşteriler ve işletmeler uygunsuz yorumları buradan bildirir. Gizlediğin yorum her yerden kalkar ve puana sayılmaz.</p>
+        <ul class="plain">${reps.map(repCard).join('') || '<li class="card mut">Bekleyen bildirim yok.</li>'}</ul>`;
     return `<h1>Yönetim</h1>
+      ${repSec}
       <p class="mut">Yeni işletmeler sen onaylayana kadar müşterilere görünmez. Onaylamadan önce sahibini arayıp teyit et.</p>
       <h2>Onay bekleyenler (${pend.length})</h2><ul class="plain">${pend.map(card).join('') || '<li class="card mut">Bekleyen başvuru yok.</li>'}</ul>
       <h2>Yayında (${act.length})</h2><ul class="plain">${act.map(card).join('') || '<li class="card mut">Henüz yok.</li>'}</ul>
@@ -3204,6 +3237,11 @@
     'pick-cancel': () => { const t = S.my.pick; S.my.pick = null; redraw(); const b = t && $(`[data-act="slot-pick"][data-v="${t.staff}|${t.t}"]`); if (b) b.focus(); },
     'goto-appt': (btn) => { const el = $(`#appt-${btn.dataset.v}`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } },
     unblock: (btn) => busy(btn, async () => { await api.del('appointments', `id=eq.${btn.dataset.v}`); await refreshMy('day'); toast('Saat açıldı, müşteriler yeniden alabilir.'); }),
+    'admin-rv': (btn) => {
+      const [id, h] = btn.dataset.v.split('|');
+      if (btn.dataset.two && !twoStep(btn)) return;
+      busy(btn, async () => { await api.rpc('admin_handle_review', { p_review: id, p_hide: h === '1' }); await loadAdmin(); S.disc = null; S.shops = {}; redraw(); toast(h === '1' ? 'Yorum gizlendi.' : 'Bildirim kapatıldı, yorum yerinde kaldı.'); });
+    },
     'admin-ok': (btn) => { if (btn.dataset.two && !twoStep(btn)) return; busy(btn, async () => { await api.rpc('admin_review_shop', { p_shop: btn.dataset.v, p_approve: true, p_note: null }); await loadAdmin(); S.disc = null; redraw(); toast('İşletme onaylandı, artık müşterilere görünüyor.'); }); },
     release: () => { releaseHold(); redraw(); const h = $('#h-slot'); if (h) h.scrollIntoView({ block: 'start' }); },
     'cancel-bk': (btn) => { if (!twoStep(btn)) return; busy(btn, async () => { await api.rpc('cancel_booking', { p_token: btn.dataset.v }); S.disc = null; await loadMine(); redraw(); toast('Randevun iptal edildi.'); }); },
@@ -3871,6 +3909,19 @@
       });
       await refreshMy();
       toast('Fiyat ayarı kaydedildi.');
+    },
+    async 'report-review'(d) {
+      if (!d.reason) throw new AppError('REASON_INVALID');
+      const note = String(d.note || '').trim().slice(0, 300) || null;
+      try {
+        await api.rpc('report_review', { p_review: d.id, p_reason: d.reason, p_note: note });
+      } catch (e) {
+        if (e.code !== 'SETUP_MISSING' || !(CFG.contactEmail && /@/.test(CFG.contactEmail))) throw e;
+        location.href = `mailto:${CFG.contactEmail}?subject=${q('Yorum bildirimi')}&body=${q(`Uygunsuz bulduğum yorum: ${d.id}\nNedeni: ${d.reason}${note ? `\n${note}` : ''}`)}`;
+      }
+      store.set('rv_reported', [d.id, ...store.get('rv_reported', [])].slice(0, 200));
+      redraw();
+      toast('Bildirimin alındı, teşekkürler. Yorumu inceleyip gerekirse kaldıracağız.');
     },
     async reply(d) {
       const reply = String(d.reply || '').trim();

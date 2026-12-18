@@ -504,3 +504,7 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap:
 .mob-loc .btn { margin-top: 0; }
 .pics.work img { width: 266px; height: 200px; }
 .route-legs li { padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: 14.5px; }
+.rep > summary { font-weight: 400; display: inline-flex; }
+.demo-sec { margin-top: 14px; }
+.demo-sec > summary { font-weight: 700; }
+.demo-sec ul { margin-top: 8px; }
