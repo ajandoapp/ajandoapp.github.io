@@ -169,8 +169,23 @@
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>',
+    // İşletme türleri: renkli emoji kutusu yerine nötr rozet içinde tek çizgi ikon
+    cat_berber: '<circle cx="6" cy="6.5" r="2.8"/><circle cx="6" cy="17.5" r="2.8"/><path d="M8.4 8.1 20 17.5M8.4 15.9 20 6.5"/>',
+    cat_kuafor: '<path d="M3.5 8.5h17v3.5h-17zM6 12v7M9.5 12v7M13 12v7M16.5 12v7M20 12v4.5"/>',
+    cat_guzellik: '<path d="M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+    cat_spa: '<path d="M5 20c0-8.5 5.5-15 15-15 0 9.5-6.5 15-15 15z"/><path d="M5 20l8-8"/>',
+    cat_pilates: '<circle cx="12" cy="4.5" r="2"/><path d="M4 10.5l8-2 8 2M12 8.5v6l-4 6M12 14.5l4 6"/>',
+    cat_saglik: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M12 8v8M8 12h8"/>',
+    cat_cicek: '<path d="M12 21v-8M12 13c-3.5 0-5.5-2.6-5.5-6.5L9 8l3-4.5L15 8l2.5-1.5c0 3.9-2 6.5-5.5 6.5zM12 18.5c-2.5 0-4.3-1.3-5-3.8M12 18.5c2.5 0 4.3-1.3 5-3.8"/>',
+    cat_dovme: '<path d="M4 20l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/>',
+    cat_pet: '<circle cx="6.5" cy="10.5" r="1.8"/><circle cx="10" cy="6" r="1.8"/><circle cx="14" cy="6" r="1.8"/><circle cx="17.5" cy="10.5" r="1.8"/><path d="M8 17.5c0-2.6 1.8-4.8 4-4.8s4 2.2 4 4.8c0 1.8-1.5 2.5-4 2.5s-4-.7-4-2.5z"/>',
+    cat_oto: '<path d="M4 16.5v-4.5l2-5h12l2 5v4.5zM4 16.5V19M20 16.5V19M4 12h16"/><path d="M7.5 14.3h.1M16.4 14.3h.1"/>',
+    cat_ders: '<path d="M3 5.5c3-1.3 6-1.3 9 .5 3-1.8 6-1.8 9-.5V19c-3-1.3-6-1.3-9 .5-3-1.8-6-1.8-9-.5zM12 6v13.5"/>',
   };
   const svgI = (k, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[k] || ''}</svg>`;
+  // Tür ikonu: çizgi ikonu varsa o, yoksa eski emoji
+  const catIc = (c) => (ICONS[`cat_${c.key}`] ? svgI(`cat_${c.key}`) : c.icon);
   // Görsel iskeleti: .sk kutusu gri bekler, görsel gelince yumuşakça belirir
   const markImg = (img) => { img.classList.add('ld'); const box = img.closest('.sk'); if (box) box.classList.add('done'); };
   document.addEventListener('load', (e) => { if (e.target && e.target.tagName === 'IMG') markImg(e.target); }, true);
@@ -706,12 +721,12 @@
     const quick = C ? (QUICK[C] || []).map((t) => `<button class="chip" aria-pressed="${term0 === t.toLocaleLowerCase('tr')}" data-act="quick" data-v="${esc(t)}">${esc(t)}</button>`).join('') : '';
     return `${bizUser ? `<aside class="card biz-cta biz-top"><p><b>İşletme hesabınla girişlisin.</b></p><p class="mut">İşletmeni artık ayrı uygulamadan yönetiyorsun: Ayırtsana İşletme. Açınca ana ekrana ekle.</p><a class="btn" href="isletme/#/berber">Ayırtsana İşletme'yi aç</a></aside>` : ''}<h1 class="home-h">${W ? W.find : 'Randevu al'}</h1>
     <div class="home-search"><label for="search" class="sr-only">İşletme ara</label>
-    <input id="search" type="search" placeholder="${W ? `${W.label} ya da semt ara` : 'İşletme, hizmet ya da semt ara'}" value="${esc(S.search)}" autocomplete="off" enterkeyhint="search"></div>
+    <input id="search" type="search" placeholder="${W ? `${W.label} ya da semt ara` : 'İşletme, hizmet ya da semt ara'}" value="${esc(S.search)}" autocomplete="off" enterkeyhint="search">
+    <button class="srch-filt" data-act="filt-open" data-v="" aria-expanded="${!!S.filtOpen}" aria-controls="filt-panel" aria-label="Sırala, filtrele ya da haritada gör${nF ? `, ${nF} seçim açık` : ''}" title="Sırala ve filtrele">${svgI('sliders')}${nF ? `<span class="filt-n" aria-hidden="true">${nF}</span>` : ''}</button></div>
     ${hasCat ? catPillsHtml(C) : ''}
     <div class="home-tools">
       <label class="loc-pill">${svgI('pin')}<span class="sr-only">Konumun</span><select id="loc">${mine}${locOpts}</select></label>
       <button class="sm icon-btn" data-act="gps" data-v="" aria-label="Konumumu kullan" title="Konumumu kullan"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="7.5"/></svg></button>
-      <button class="sm filt-btn" data-act="filt-open" data-v="" aria-expanded="${!!S.filtOpen}" aria-controls="filt-panel"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Filtrele${nF ? `<span class="filt-n">${nF}</span>` : ''}</button>
     </div>
     <section class="card filt-panel" id="filt-panel" ${S.filtOpen ? '' : 'hidden'} aria-label="Sıralama ve filtreler">
     <h2 class="fp-h">Sırala</h2>
@@ -739,7 +754,7 @@
     ${C === 'cicek' ? `<div class="fl-promo"><a class="btn sec" href="#/cicek">Kime göndereceksin? Hızlı seç</a><a class="btn sec" href="#/gunler">Önemli günlerimi ekle</a></div>` : ''}
     ${S.view === 'map' ? '<div id="map" class="map" role="region" aria-label="İşletmeler haritada"><p class="mut" style="padding:16px">Harita yükleniyor…</p></div>' : ''}
     <h2 class="list-h">${W ? esc(W.plural) : 'Yakınındaki işletmeler'}</h2>
-    <ul class="plain shop-list" id="shop-list" aria-live="polite">${reals.map(shopCard).join('') || (demos.length ? `<li class="card empty"><p><b>${term ? 'Aramana uyan gerçek işletme yok.' : W ? `Bu bölgede henüz gerçek ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz gerçek işletme yok.'}</b> Aşağıdaki örneklerle uygulamayı deneyebilirsin.</p></li>` : '') || `<li class="card empty"><p><b>${term ? 'Aramana uyan yer yok.' : W ? `Bu bölgede henüz ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz listede işletme yok.'}</b></p><p class="mut">İşletme sahibi misin? <a href="${ROOT}isletme/">Ayırtsana İşletme</a> ile ücretsiz ekle.</p></li>`}</ul>
+    <ul class="plain shop-list" id="shop-list" aria-live="polite">${reals.map(shopCard).join('') || (demos.length ? `<li class="card empty">${svgI('search', 'ic empty-ic')}<p><b>${term ? 'Aramana uyan gerçek işletme yok.' : W ? `Bu bölgede henüz gerçek ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz gerçek işletme yok.'}</b> Aşağıdaki örneklerle uygulamayı deneyebilirsin.</p></li>` : '') || `<li class="card empty">${svgI('search', 'ic empty-ic')}<p><b>${term ? 'Aramana uyan yer yok.' : W ? `Bu bölgede henüz ${W.label.toLocaleLowerCase('tr')} yok.` : 'Henüz listede işletme yok.'}</b></p><p class="mut">İşletme sahibi misin? <a href="${ROOT}isletme/">Ayırtsana İşletme</a> ile ücretsiz ekle.</p></li>`}</ul>
     ${demoSec}
     <aside class="card biz-cta"><p><b>Randevuyla mı çalışıyorsun?</b></p><p class="mut">Berber, kuaför, klinik, stüdyo, oto yıkama… İşletmeni ekle, randevularını telefondan yönet. Ücretsiz.</p><a class="btn sec" href="isletme/">Ayırtsana İşletme'yi aç</a></aside>`;
   }
@@ -765,34 +780,42 @@
       const W = catOf(C);
       const term = S.search.trim().toLocaleLowerCase('tr');
       const quick = (QUICK[C] || []).map((t) => `<button class="chip sm-chip" aria-pressed="${term === t.toLocaleLowerCase('tr')}" data-act="quick" data-v="${esc(t)}">${esc(t)}</button>`).join('');
-      return `<div class="cat-bar cat-${C}"><span class="cat-ic" aria-hidden="true">${W.icon}</span><span class="cat-bar-tx"><b>${W.label}</b><small>${n(C)} yer · ${CAT_SUB[C] || ''}</small></span><button class="sm" data-act="cat-open" data-v="">Değiştir</button></div>
+      return `<div class="cat-bar cat-${C}"><span class="cat-ic" aria-hidden="true">${catIc(W)}</span><span class="cat-bar-tx"><b>${W.label}</b><small>${n(C)} yer · ${CAT_SUB[C] || ''}</small></span><button class="sm" data-act="cat-open" data-v="">Değiştir</button></div>
       ${quick ? `<div class="chips quick-chips" role="group" aria-label="Hızlı arama">${quick}</div>` : ''}
       ${C === 'cicek' ? `<div class="fl-promo"><a class="btn" href="#/cicek">💐 Kime göndereceksin? Hızlı seç</a><a class="btn sec" href="#/gunler">🎁 Önemli günlerimi ekle</a></div>` : ''}`;
     }
-    const tile = (c) => `<button class="cat-tile cat-${c.key}" aria-pressed="${C === c.key}" data-act="cat" data-v="${c.key}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${c.label}</b><small>${n(c.key) ? `${n(c.key)} yer · ` : ''}${CAT_SUB[c.key] || ''}</small></button>`;
+    const tile = (c) => `<button class="cat-tile cat-${c.key}" aria-pressed="${C === c.key}" data-act="cat" data-v="${c.key}"><span class="cat-ic" aria-hidden="true">${catIc(c)}</span><b>${c.label}</b><small>${n(c.key) ? `${n(c.key)} yer · ` : ''}${CAT_SUB[c.key] || ''}</small></button>`;
     return `<section class="cat-grid-wrap" aria-label="İşletme türü"><p class="cat-q">Ne arıyorsun?</p>
       <div class="cat-grid">${cats.map(tile).join('')}</div>
       ${C ? '<button class="linkish" data-act="cat" data-v="">Tüm türleri listele</button>' : ''}</section>`;
   }
   const isDemo = (x) => /^demo-/.test(x.slug || '');
-  // İşletme kartı: 16:9 kapak, ad, puan ve yorum sayısı, konum/mesafe, sağda küçük "Randevu Al" rozeti. Başka bir şey yok.
+  // İşletme kartı: 16:10 kapak, köşede cam puan rozeti ve favori kalbi; altında ad, semt/mesafe, tür ve tek hap ("Bugün ilk boş: 14:30" ya da "Randevu al").
   function shopCard(x) {
     const XW = catOf(x.category);
-    const cover = x.photo
-      ? `<div class="cover sk"><img src="${esc(api.photoUrl(x.photo))}" alt="" loading="lazy" decoding="async"></div>`
-      : `<div class="cover ph" aria-hidden="true"><span>${esc(x.name.trim()[0] || '?')}</span></div>`;
     const r = String(x.rating).replace('.', ',');
-    const rating = x.review_count
-      ? `<span aria-hidden="true"><span class="sc-star">★</span> <b>${esc(r)}</b> <span class="mut">(${x.review_count})</span></span><span class="sr-only">5 üzerinden ${esc(r)} puan, ${x.review_count} yorum</span>`
-      : '<span class="mut">Henüz yorum yok</span>';
+    const badge = x.review_count
+      ? `<span class="sc-badge"><span aria-hidden="true">★ ${esc(r)} <span class="mut">(${x.review_count})</span></span><span class="sr-only">5 üzerinden ${esc(r)} puan, ${x.review_count} yorum</span></span>`
+      : '<span class="sc-badge">Yeni</span>';
+    const cover = x.photo
+      ? `<div class="cover sk"><img src="${esc(api.photoUrl(x.photo))}" alt="" loading="lazy" decoding="async">${badge}</div>`
+      : `<div class="cover ph"><span aria-hidden="true">${esc(x.name.trim()[0] || '?')}</span>${badge}</div>`;
     const where = x.mobile
       ? `Adrese gelir · ${S.loc && S.loc.name ? (x.inArea ? `${S.loc.name} bölgesine` : `${S.loc.name} dışında`) : areasText(x.service_areas)}`
       : [x.district || x.address || '', x.km != null ? fmtKm(x.km) : ''].filter(Boolean).join(' · ');
-    const cta = x.accepting ? `<span class="sc-cta">${XW.order ? 'Sipariş Ver' : 'Randevu Al'}</span>` : '<span class="sc-cta off">Kapalı</span>';
+    let next;
+    if (!x.accepting) next = '<span class="sc-next off">Şu an kapalı</span>';
+    else if (x.next_free) {
+      const d = dateOf(x.next_free);
+      const day = d === today() ? 'Bugün' : d === addDays(today(), 1) ? 'Yarın' : dLabel(d, { weekday: 'long' });
+      next = `<span class="sc-next">${svgI('clock')}${esc(day)} ${XW.firstFreeShort.toLocaleLowerCase('tr')}: ${esc(hm(x.next_free))}</span>`;
+    } else next = `<span class="sc-next">${XW.order ? 'Sipariş ver' : 'Randevu al'}</span>`;
+    const fav = !!x.fav;
     return `<li class="shop-li"><a class="shop-card" href="#/b/${esc(x.slug)}">${cover}
-      <div class="sc-body"><div class="sc-tx"><h2 class="sc-name">${esc(x.name)}</h2>
-        <p class="sc-rate">${rating}</p>
-        ${where ? `<p class="sc-loc">${svgI('pin')}<span>${esc(where)}</span></p>` : ''}</div>${cta}</div></a></li>`;
+      <div class="sc-body"><h2 class="sc-name">${esc(x.name)}</h2>
+        ${where ? `<p class="sc-loc">${svgI('pin')}<span>${esc(where)}</span></p>` : ''}
+        <p class="sc-kind">${esc(XW.label)}</p>${next}</div></a>
+      <button class="sc-fav" aria-pressed="${fav}" data-act="fav" data-v="${esc(x.id)}" aria-label="${esc(x.name)}: ${fav ? 'favorilerden çıkar' : 'favorilere ekle'}">${svgI('heart')}</button></li>`;
   }
 
   // ===================================================================
@@ -1158,7 +1181,7 @@
     const head = `<section class="card hold" aria-labelledby="h-hold">
       <div class="hold-top"><div><small class="mut">${esc(relDay(dateOf(b.hold.at)))}</small><p class="hold-when">${esc(hm(b.hold.at))}</p></div>
         <p class="timer" role="timer" aria-live="off"><span class="sr-only">Kalan süre: </span><span id="hold-left">5:00</span></p></div>
-      <div class="bar" aria-hidden="true"><i id="hold-bar"></i></div>
+      <div class="hold-bar" aria-hidden="true"><i id="hold-bar"></i></div>
       <h2 id="h-hold" tabindex="-1" class="hold-h">${W.order ? 'Teslim saati' : 'Saat'} senin için 5 dakika tutuluyor</h2>
       <dl class="kv"><div><dt>${W.order ? 'Ürün' : 'Hizmet'}</dt><dd>${esc(pk.name)}${W.order ? '' : ` · ${pk.mins} dk`}</dd></div>
         <div><dt>${W.Pro}</dt><dd>${esc(st ? st.name : '')}</dd></div>
@@ -1554,7 +1577,7 @@
     return `<form data-form="${withAccount ? 'signup' : 'onboard'}" class="card sw" novalidate>
       <ol class="sw-bar" aria-label="Kayıt adımları">${steps.map((x, i) => `<li class="${i < cur ? 'done' : ''}" ${i === cur ? 'aria-current="step"' : ''}><span>${i + 1}</span>${x}</li>`).join('')}</ol>
       ${fs(0, `<fieldset class="cat-pick"><legend>İşletme türün</legend>
-          ${Object.values(CATS).map((c) => `<label class="cat-opt"><input type="radio" name="category" value="${c.key}" ${oc.key === c.key ? 'checked' : ''} data-act="onb-cat" data-v="${c.key}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${c.label}</b></label>`).join('')}
+          ${Object.values(CATS).map((c) => `<label class="cat-opt"><input type="radio" name="category" value="${c.key}" ${oc.key === c.key ? 'checked' : ''} data-act="onb-cat" data-v="${c.key}"><span class="cat-ic" aria-hidden="true">${catIc(c)}</span><b>${c.label}</b></label>`).join('')}
         </fieldset>
         <p class="hint">Fiyat listesindeki hazır hizmetler ve ekrandaki kelimeler türüne göre gelir (örneğin ${esc(oc.pros)}). Sonra Ayarlar'dan değiştirebilirsin.</p>
         <label for="o-name">${oc.Shop} adı (tabelada yazan)</label><input id="o-name" name="name" required minlength="2" maxlength="80" value="${v('name')}" placeholder="${esc(NAME_PH[oc.key] || 'Örn. Lavanta Güzellik')}">
@@ -2178,7 +2201,7 @@
     const bars = [];
     for (let h = hMin; h <= hMax; h += 1) {
       const v = hours[h] || 0;
-      bars.push(`<div class="bar" title="${String(h).padStart(2, '0')}:00, ${v} randevu"><span style="height:${Math.round((v * 100) / hMaxV)}%"></span><small>${String(h).padStart(2, '0')}</small></div>`);
+      bars.push(`<div class="chart-bar" title="${String(h).padStart(2, '0')}:00, ${v} randevu"><span style="height:${Math.round((v * 100) / hMaxV)}%"></span><small>${String(h).padStart(2, '0')}</small></div>`);
     }
     const busiest = hk.length ? hk.reduce((a, b) => (hours[b] > hours[a] ? b : a)) : null;
     const per = (k, l) => `<button class="sm" aria-pressed="${p === k}" data-act="rp" data-v="${k}">${l}</button>`;
@@ -2611,7 +2634,8 @@
         <form data-form="delete-account" novalidate><p>${Wm().ShopGen}, personelin, hizmetlerin, randevu kayıtların, yorumların ve fotoğrafların kalıcı olarak silinir. Bu geri alınamaz.</p>
         <label for="del-c">Onaylamak için SİL yaz</label><input id="del-c" name="c" autocomplete="off">
         <button class="btn red">Hesabımı kalıcı olarak sil</button></form></details>
-      <p><a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a> · <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">Kullanım koşulları</a></p></section>`;
+      <p><a href="${ROOT}gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a> · <a href="${ROOT}kosullar.html" target="_blank" rel="noopener">Kullanım koşulları</a></p>
+      ${verText() ? `<p class="hint">${esc(verText())}</p>` : ''}</section>`;
   }
 
   // ===================================================================
@@ -2682,7 +2706,7 @@
     }));
     return `<h1>Favoriler</h1>${list.length
       ? `<ul class="plain shop-list" id="fav-list">${list.map(shopCard).join('')}</ul>`
-      : `<div class="card empty">${svgI('heart', 'ic empty-ic')}<p><b>Henüz favorin yok</b></p><p class="mut">Beğendiğin işletmenin sayfasında “Favorilere ekle”ye dokun, burada görünsün.</p><a class="btn" href="#/">İşletmeleri keşfet</a></div>`}`;
+      : `<div class="card empty">${svgI('heart', 'ic empty-ic')}<p><b>Henüz favorin yok</b></p><p class="mut">Beğendiğin işletmenin kartındaki kalbe dokun, burada görünsün.</p><a class="btn" href="#/">İşletmeleri keşfet</a></div>`}`;
   }
   function profileHtml() {
     const me = store.get('rv_me', null) || {};
@@ -2696,13 +2720,21 @@
         ${row('#/favoriler', 'heart', 'Favoriler', '')}
         ${row('#/gunler', 'gift', 'Önemli günlerim', 'Doğum günü ve yıldönümü hatırlatmaları')}
       </ul>
+      <h2 class="pf-h">Hakkında</h2>
       <ul class="plain card pf-list">
         ${row(`${ROOT}isletme/`, 'store', 'Ayırtsana İşletme', 'İşletmeni ekle, randevularını yönet')}
         ${row(`${ROOT}gizlilik.html`, 'shield', 'Gizlilik politikası', '', true)}
         ${row(`${ROOT}kosullar.html`, 'doc', 'Kullanım koşulları', '', true)}
         ${row(`${ROOT}hesap-silme.html`, 'trash', 'Verilerimi sil', '', true)}
+        ${verRow()}
       </ul>`;
   }
+  // Sürüm bilgisi: index.html'deki gizli #ver satırından okunur (sürüm tek yerde yazılır), Profil > Hakkında'da görünür
+  function verText() {
+    const t = (($('#ver') || {}).textContent || '').split('·').pop().trim();
+    return t ? t[0].toLocaleUpperCase('tr') + t.slice(1) : '';
+  }
+  const verRow = () => (verText() ? `<li class="pf-ver"><span>Sürüm</span><b>${esc(verText().replace(/^Sürüm\s*/i, ''))}</b></li>` : '');
 
   // ===================================================================
   // Görünüm tablosu
